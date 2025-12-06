@@ -13,9 +13,7 @@ export function renderScene(
     monitorConfig,
     monitorState,
     logoImg,
-    bearImg,
-    bearConfig,
-    bearState,
+    placedItems,
     timestamp,
     snowState,
     pan = { x: 0.5, y: 0.5 }
@@ -70,8 +68,14 @@ export function renderScene(
 
     drawCover(ctx, bedroomCanvas, canvas.width, canvas.height, pan.x, pan.y);
 
-    if (bearImg) {
-        drawPlacedItem(ctx, transform, bearImg, bearConfig, bearState);
+    if (placedItems && placedItems.length > 0) {
+        // Sort items by scale (heuristic for depth) or just render in order
+        // For now, simple render order
+        for (const item of placedItems) {
+            if (item.img) {
+                drawPlacedItem(ctx, transform, item.img, item.config, item.state);
+            }
+        }
     }
 
     if (monitorImg) {

@@ -124,6 +124,11 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
             const waveSpeed = 0.004; 
             
             // Draw the logo in vertical slices with sine wave offset
+            // Inverted (flipped horizontally)
+            tempCtx.save();
+            tempCtx.translate(drawX + logoW, drawY);
+            tempCtx.scale(-1, 1);
+
             for (let i = 0; i < logoW; i += sliceWidth) {
                 const sW = Math.min(sliceWidth, logoW - i);
                 
@@ -139,9 +144,10 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
                 tempCtx.drawImage(
                     logoImg, 
                     sx, 0, sw, logoImg.height,
-                    drawX + i, drawY + waveOffset, sW, logoH
+                    i, waveOffset, sW, logoH
                 );
             }
+            tempCtx.restore();
         }
 
         tempCtx.globalCompositeOperation = 'destination-in';

@@ -3,7 +3,8 @@ import {
     SETTINGS_URL,
     DEFAULT_CITYSCAPE_CONFIG,
     DEFAULT_MONITOR_CONFIG,
-    DEFAULT_BEAR_CONFIG
+    DEFAULT_BEAR_CONFIG,
+    DEFAULT_PROP_CONFIGS
 } from './config.js';
 import { loadImage, loadConfig, computeCoverTransform } from './utils.js';
 import { createMaskedBedroom, createMaskedMonitor } from './imageProcessing.js';
@@ -26,9 +27,18 @@ let processedBedroom = null; // { canvas, windowBox }
 let processedMonitor = null; // { canvas, windowBox, screenMaskCanvas }
 let cityscapeConfig = { ...DEFAULT_CITYSCAPE_CONFIG };
 let monitorConfig = { ...DEFAULT_MONITOR_CONFIG };
-let bearConfig = { ...DEFAULT_BEAR_CONFIG };
 let monitorState = createMonitorState(monitorConfig);
-let bearState = { x: DEFAULT_BEAR_CONFIG.x, y: DEFAULT_BEAR_CONFIG.y, dragging: false, rect: { x: 0, y: 0, w: 0, h: 0 } };
+
+// Generic props storage
+const props = [
+    { id: 'santa_bear', img: null, config: { ...DEFAULT_BEAR_CONFIG }, state: { x: DEFAULT_BEAR_CONFIG.x, y: DEFAULT_BEAR_CONFIG.y, dragging: false, rect: { x: 0, y: 0, w: 0, h: 0 } } },
+    { id: 'rubiks_cube', img: null, config: { ...DEFAULT_PROP_CONFIGS.rubiks_cube }, state: { ...DEFAULT_PROP_CONFIGS.rubiks_cube, dragging: false, rect: {x:0,y:0,w:0,h:0} } },
+    { id: 'cactus', img: null, config: { ...DEFAULT_PROP_CONFIGS.cactus }, state: { ...DEFAULT_PROP_CONFIGS.cactus, dragging: false, rect: {x:0,y:0,w:0,h:0} } },
+    { id: 'books', img: null, config: { ...DEFAULT_PROP_CONFIGS.books }, state: { ...DEFAULT_PROP_CONFIGS.books, dragging: false, rect: {x:0,y:0,w:0,h:0} } },
+    { id: 'alarm_clock', img: null, config: { ...DEFAULT_PROP_CONFIGS.alarm_clock }, state: { ...DEFAULT_PROP_CONFIGS.alarm_clock, dragging: false, rect: {x:0,y:0,w:0,h:0} } },
+    { id: 'globe', img: null, config: { ...DEFAULT_PROP_CONFIGS.globe }, state: { ...DEFAULT_PROP_CONFIGS.globe, dragging: false, rect: {x:0,y:0,w:0,h:0} } }
+];
+
 let snowState = createSnowState();
 let lastTime = 0;
 
@@ -50,8 +60,8 @@ async function init() {
 
         // Interaction setup with multiple items
         const interactables = [
-            { id: 'santa_bear', state: bearState },
-            { id: 'monitor', state: monitorState }
+            { id: 'monitor', state: monitorState },
+            ...props.map(p => ({ id: p.id, state: p.state }))
         ];
 
         setupInteraction(
@@ -72,20 +82,25 @@ async function init() {
             }
         );
 
-        const [bedroom, cityscape, settings, monitor, logo, bear] = await Promise.all([
+        const loadedImages = await Promise.all([
             loadImage(ASSETS.bedroom),
             loadImage(ASSETS.cityscape),
             loadConfig(SETTINGS_URL),
             loadImage(ASSETS.monitor),
             loadImage(ASSETS.logo),
-            loadImage(ASSETS.santa_bear)
+            ...props.map(p => loadImage(ASSETS[p.id]))
         ]);
 
-        bedroomImg = bedroom;
-        cityscapeImg = cityscape;
-        monitorImg = monitor;
-        logoImg = logo;
-        bearImg = bear;
+        bedroomImg = loadedImages[0];
+        cityscapeImg = loadedImages[1];
+        const settings = loadedImages[2];
+        monitorImg = loadedImages[3];
+        logoImg = loadedImages[4];
+        
+        // Assign loaded images to props
+        props.forEach((p, index) => {
+            p.img = loadedImages[5 + index];
+        });
 
         if (settings) {
             console.log('Configuration loaded successfully:', settings);
@@ -131,17 +146,20 @@ async function init() {
                 monitorState.y = monitorConfig.y;
             }
 
-            if (settings.santa_bear) {
-                const b = settings.santa_bear;
-                bearConfig = {
-                    x: typeof b.x === 'number' ? b.x : DEFAULT_BEAR_CONFIG.x,
-                    y: typeof b.y === 'number' ? b.y : DEFAULT_BEAR_CONFIG.y,
-                    scale: typeof b.scale === 'number' ? b.scale : DEFAULT_BEAR_CONFIG.scale,
-                    flipHorizontal: typeof b.flipHorizontal === 'boolean' ? b.flipHorizontal : DEFAULT_BEAR_CONFIG.flipHorizontal
-                };
-                bearState.x = bearConfig.x;
-                bearState.y = bearConfig.y;
-            }
+            // Apply settings to props
+            props.forEach(p => {
+                if (settings[p.id]) {
+                    const s = settings[p.id];
+                    p.config = {
+                        x: typeof s.x === 'number' ? s.x : p.config.x,
+                        y: typeof s.y === 'number' ? s.y : p.config.y,
+                        scale: typeof s.scale === 'number' ? s.scale : p.config.scale,
+                        flipHorizontal: typeof s.flipHorizontal === 'boolean' ? s.flipHorizontal : p.config.flipHorizontal
+                    };
+                    p.state.x = p.config.x;
+                    p.state.y = p.config.y;
+                }
+            });
         }
 
         processedBedroom = createMaskedBedroom(bedroomImg);
@@ -191,9 +209,7 @@ function renderCurrent(timestamp) {
         monitorConfig,
         monitorState,
         logoImg,
-        bearImg,
-        bearConfig,
-        bearState,
+        props, // Pass all props (bear + new items)
         timestamp,
         snowState,
         smoothMouse // Pass smoothed mouse as pan state
