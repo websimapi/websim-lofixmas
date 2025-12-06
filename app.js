@@ -9,7 +9,7 @@ const loader = document.getElementById('loader');
 
 let bedroomImg = null;
 let cityscapeImg = null;
-let processedBedroomCanvas = null;
+let processedBedroom = null; // { canvas, windowBox }
 
 // Configuration for window detection
 const DETECTION_CONFIG = {
@@ -33,7 +33,7 @@ async function init() {
         ]);
 
         // Process the bedroom image to create transparency in the window
-        processedBedroomCanvas = createMaskedBedroom(bedroomImg);
+        processedBedroom = createMaskedBedroom(bedroomImg);
 
         // Hide loader
         loader.classList.add('hidden');
@@ -51,7 +51,7 @@ function resize() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     // Trigger a re-render immediately after resize
-    if (processedBedroomCanvas) requestAnimationFrame(render);
+    if (processedBedroom) requestAnimationFrame(render);
 }
 
 function loadImage(src) {
@@ -102,6 +102,7 @@ function createMaskedBedroom(img) {
     const visited = new Uint8Array(width * height);
     const selectedMask = new Uint8Array(width * height);
     let bestSize = 0;
+    let bestBox = null; // {minX, minY, maxX, maxY}
 
     const neighbors = [
         [1, 0],
@@ -144,9 +145,28 @@ function createMaskedBedroom(img) {
             if (componentPixels.length > bestSize) {
                 bestSize = componentPixels.length;
                 selectedMask.fill(0);
+
+                let compMinX = width, compMaxX = 0;
+                let compMinY = height, compMaxY = 0;
+
                 for (let i = 0; i < componentPixels.length; i++) {
-                    selectedMask[componentPixels[i]] = 1;
+                    const p = componentPixels[i];
+                    selectedMask[p] = 1;
+
+                    const px = p % width;
+                    const py = (p / width) | 0;
+                    if (px < compMinX) compMinX = px;
+                    if (px > compMaxX) compMaxX = px;
+                    if (py < compMinY) compMinY = py;
+                    if (py > compMaxY) compMaxY = py;
                 }
+
+                bestBox = {
+                    minX: compMinX,
+                    minY: compMinY,
+                    maxX: compMaxX,
+                    maxY: compMaxY
+                };
             }
         }
     }
@@ -162,14 +182,31 @@ function createMaskedBedroom(img) {
 
     // Put modified data back
     offCtx.putImageData(imageData, 0, 0);
-    return offCanvas;
+
+    // Compute normalized window box (relative to image size)
+    let windowBox = null;
+    if (bestBox) {
+        const boxWidth = bestBox.maxX - bestBox.minX + 1;
+        const boxHeight = bestBox.maxY - bestBox.minY + 1;
+        windowBox = {
+            x: bestBox.minX / width,
+            y: bestBox.minY / height,
+            w: boxWidth / width,
+            h: boxHeight / height
+        };
+    }
+
+    return {
+        canvas: offCanvas,
+        windowBox
+    };
 }
 
 /**
- * Helper to simulate object-fit: cover on canvas
+ * Compute parameters for object-fit: cover without drawing.
  */
-function drawCover(ctx, img, canvasWidth, canvasHeight) {
-    const imgRatio = img.width / img.height;
+function computeCoverTransform(imgWidth, imgHeight, canvasWidth, canvasHeight) {
+    const imgRatio = imgWidth / imgHeight;
     const canvasRatio = canvasWidth / canvasHeight;
 
     let renderW, renderH, offsetX, offsetY;
@@ -186,33 +223,46 @@ function drawCover(ctx, img, canvasWidth, canvasHeight) {
         offsetY = 0;
     }
 
-    ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
+    return { offsetX, offsetY, renderW, renderH };
 }
 
-function drawCityscape(ctx, img, canvasWidth, canvasHeight) {
+/**
+ * Helper to simulate object-fit: cover on canvas
+ */
+function drawCover(ctx, img, canvasWidth, canvasHeight) {
+    const { offsetX, offsetY, renderW, renderH } = computeCoverTransform(
+        img.width,
+        img.height,
+        canvasWidth,
+        canvasHeight
+    );
+
+    ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
+    return { offsetX, offsetY, renderW, renderH };
+}
+
+/**
+ * Draw an image fully visible, contained within a destination rectangle.
+ */
+function drawContainIntoRect(ctx, img, dstX, dstY, dstW, dstH) {
     const imgRatio = img.width / img.height;
-    const canvasRatio = canvasWidth / canvasHeight;
+    const rectRatio = dstW / dstH;
 
-    let renderW, renderH;
+    let renderW, renderH, offsetX, offsetY;
 
-    // Calculate dimensions as if we were covering the screen
-    if (canvasRatio > imgRatio) {
-        renderW = canvasWidth;
-        renderH = canvasWidth / imgRatio;
+    if (rectRatio > imgRatio) {
+        // limited by height
+        renderH = dstH;
+        renderW = dstH * imgRatio;
+        offsetX = dstX + (dstW - renderW) / 2;
+        offsetY = dstY;
     } else {
-        renderW = canvasHeight * imgRatio;
-        renderH = canvasHeight;
+        // limited by width
+        renderW = dstW;
+        renderH = dstW / imgRatio;
+        offsetX = dstX;
+        offsetY = dstY + (dstH - renderH) / 2;
     }
-
-    // Zoom out (scale down) to show more content
-    const zoomFactor = 0.7;
-    renderW *= zoomFactor;
-    renderH *= zoomFactor;
-
-    // Align to the right side (where the window is) and center vertically
-    // This ensures the image covers the window region despite being smaller
-    const offsetX = canvasWidth - renderW;
-    const offsetY = (canvasHeight - renderH) / 2;
 
     ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
 }
@@ -221,21 +271,46 @@ function render() {
     // Clear
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 1. Draw Cityscape (Background)
-    // We want the cityscape to feel like it's "outside". 
-    // Use custom draw to zoom out and fit more content in the window region
-    if (cityscapeImg) {
-        drawCityscape(ctx, cityscapeImg, canvas.width, canvas.height);
+    // Solid background
+    ctx.fillStyle = '#050505';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (!processedBedroom || !processedBedroom.windowBox || !cityscapeImg) {
+        // Fallback: just draw bedroom if available
+        if (processedBedroom && processedBedroom.canvas) {
+            drawCover(ctx, processedBedroom.canvas, canvas.width, canvas.height);
+        }
+        return;
     }
 
-    // 2. Draw Bedroom (Foreground with hole)
-    // This sits on top.
-    if (processedBedroomCanvas) {
-        drawCover(ctx, processedBedroomCanvas, canvas.width, canvas.height);
-    }
+    const { canvas: bedroomCanvas, windowBox } = processedBedroom;
 
-    // Optional: could add a requestAnimationFrame here for animation effects (rain, flickering lights)
-    // For now, we just render on resize or init.
+    // Compute how the bedroom is scaled on the canvas
+    const transform = computeCoverTransform(
+        bedroomCanvas.width,
+        bedroomCanvas.height,
+        canvas.width,
+        canvas.height
+    );
+
+    // Map normalized window box to canvas coordinates
+    const windowCanvasX = transform.offsetX + windowBox.x * transform.renderW;
+    const windowCanvasY = transform.offsetY + windowBox.y * transform.renderH;
+    const windowCanvasW = windowBox.w * transform.renderW;
+    const windowCanvasH = windowBox.h * transform.renderH;
+
+    // Draw cityscape contained within the detected window region
+    drawContainIntoRect(
+        ctx,
+        cityscapeImg,
+        windowCanvasX,
+        windowCanvasY,
+        windowCanvasW,
+        windowCanvasH
+    );
+
+    // Draw bedroom over the top (with transparent window hole)
+    drawCover(ctx, bedroomCanvas, canvas.width, canvas.height);
 }
 
 init();
