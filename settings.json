@@ -19,10 +19,10 @@
     }
   },
   "santa_bear": {
-    "x": 0.55,
-    "y": 0.65,
-    "scale": 0.25,
-    "flipHorizontal": false
+    "x": 0.6149452269170579,
+    "y": 0.5678403755868545,
+    "scale": 0.2,
+    "flipHorizontal": true
   }
 }
 
