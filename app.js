@@ -33,6 +33,8 @@ let monitorState = {
     basePos: { x: 0, y: 0 },
     rect: { x: 0, y: 0, w: 0, h: 0 }
 };
+// Temp canvas to render the blue screen with mask each frame
+let screenTempCanvas = null;
 
 const CONFIG_URL = '/cityscape-config.json';
 const MONITOR_CONFIG_URL = '/monitor-config.json';
@@ -490,6 +492,8 @@ function createMaskedMonitor(img) {
         }
     }
 
+    let screenMaskCanvas = null;
+
     if (bestSize > 0 && bestBox) {
         // Fill any dark islands within the bounding box
         for (let y = bestBox.minY; y <= bestBox.maxY; y++) {
@@ -516,6 +520,32 @@ function createMaskedMonitor(img) {
             if (cy - 1 >= 0) dilatedMask[i - width] = 1;
         }
 
+        // Build a mask canvas to later clip the blue screen exactly to the dark region
+        screenMaskCanvas = document.createElement('canvas');
+        screenMaskCanvas.width = width;
+        screenMaskCanvas.height = height;
+        const maskCtx = screenMaskCanvas.getContext('2d');
+        const maskImageData = maskCtx.createImageData(width, height);
+        const maskData = maskImageData.data;
+
+        for (let i = 0; i < dilatedMask.length; i++) {
+            const on = dilatedMask[i];
+            const idx4 = i * 4;
+            if (on) {
+                maskData[idx4] = 255;
+                maskData[idx4 + 1] = 255;
+                maskData[idx4 + 2] = 255;
+                maskData[idx4 + 3] = 255;
+            } else {
+                maskData[idx4] = 0;
+                maskData[idx4 + 1] = 0;
+                maskData[idx4 + 2] = 0;
+                maskData[idx4 + 3] = 0;
+            }
+        }
+        maskCtx.putImageData(maskImageData, 0, 0);
+
+        // Finally, make the detected screen area transparent in the monitor image
         for (let i = 0; i < dilatedMask.length; i++) {
             if (!dilatedMask[i]) continue;
             const index = i * 4;
@@ -539,7 +569,8 @@ function createMaskedMonitor(img) {
 
     return {
         canvas: offCanvas,
-        windowBox
+        windowBox,
+        screenMaskCanvas
     };
 }
 
@@ -705,6 +736,7 @@ init();
  */
 function drawMonitor(ctx, transform) {
     const sourceImg = processedMonitor && processedMonitor.canvas ? processedMonitor.canvas : monitorImg;
+    const screenMaskCanvas = processedMonitor ? processedMonitor.screenMaskCanvas : null;
     const screenBox = processedMonitor ? processedMonitor.windowBox : null;
 
     const scale = typeof monitorConfig.scale === 'number' ? monitorConfig.scale : 0.25;
@@ -727,37 +759,46 @@ function drawMonitor(ctx, transform) {
     monitorState.rect.w = baseW;
     monitorState.rect.h = baseH;
 
-    // Draw monitor (and blue error screen), respecting optional horizontal flip
-    if (monitorConfig.flipHorizontal) {
-        ctx.save();
-        ctx.translate(centerX, centerY);
-        ctx.scale(-1, 1);
-
-        // Draw blue error screen behind the transparent region in local coords
-        if (screenBox) {
-            const screenX = -baseW / 2 + screenBox.x * baseW;
-            const screenY = -baseH / 2 + screenBox.y * baseH;
-            const screenW = screenBox.w * baseW;
-            const screenH = screenBox.h * baseH;
-
-            ctx.fillStyle = '#0044ff';
-            ctx.fillRect(screenX, screenY, screenW, screenH);
+    // Draw blue error screen using the precise mask of the dark region
+    if (screenMaskCanvas) {
+        if (!screenTempCanvas) {
+            screenTempCanvas = document.createElement('canvas');
         }
+        screenTempCanvas.width = baseW;
+        screenTempCanvas.height = baseH;
+        const tempCtx = screenTempCanvas.getContext('2d');
 
-        ctx.drawImage(sourceImg, -baseW / 2, -baseH / 2, baseW, baseH);
-        ctx.restore();
+        // Fill entire local monitor area with blue
+        tempCtx.clearRect(0, 0, baseW, baseH);
+        tempCtx.fillStyle = '#0044ff';
+        tempCtx.fillRect(0, 0, baseW, baseH);
+
+        // Clip blue to the detected screen shape
+        tempCtx.globalCompositeOperation = 'destination-in';
+        tempCtx.drawImage(screenMaskCanvas, 0, 0, baseW, baseH);
+        tempCtx.globalCompositeOperation = 'source-over';
+
+        if (monitorConfig.flipHorizontal) {
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.scale(-1, 1);
+            ctx.drawImage(screenTempCanvas, -baseW / 2, -baseH / 2, baseW, baseH);
+            ctx.drawImage(sourceImg, -baseW / 2, -baseH / 2, baseW, baseH);
+            ctx.restore();
+        } else {
+            ctx.drawImage(screenTempCanvas, x, y, baseW, baseH);
+            ctx.drawImage(sourceImg, x, y, baseW, baseH);
+        }
     } else {
-        // Draw blue error screen behind the transparent region in world coords
-        if (screenBox) {
-            const screenX = x + screenBox.x * baseW;
-            const screenY = y + screenBox.y * baseH;
-            const screenW = screenBox.w * baseW;
-            const screenH = screenBox.h * baseH;
-
-            ctx.fillStyle = '#0044ff';
-            ctx.fillRect(screenX, screenY, screenW, screenH);
+        // Fallback: no mask, just draw monitor
+        if (monitorConfig.flipHorizontal) {
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.scale(-1, 1);
+            ctx.drawImage(sourceImg, -baseW / 2, -baseH / 2, baseW, baseH);
+            ctx.restore();
+        } else {
+            ctx.drawImage(sourceImg, x, y, baseW, baseH);
         }
-
-        ctx.drawImage(sourceImg, x, y, baseW, baseH);
     }
 }
