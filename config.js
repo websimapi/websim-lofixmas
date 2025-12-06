@@ -1,7 +1,8 @@
 export const ASSETS = {
     bedroom: '/create-a-cozy-lofistyle-bedroom-interior.jpg',
     cityscape: '/create-a-lofistyle-cityscape-scene-in-so.jpg',
-    monitor: '/old-school-computer-monitor-solid-black-.png'
+    monitor: '/old-school-computer-monitor-solid-black-.png',
+    logo: '/win95_logo.png'
 };
 
 export const CONFIG_URL = '/cityscape-config.json';

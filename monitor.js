@@ -7,11 +7,18 @@ export function createMonitorState(monitorConfig) {
         dragging: false,
         dragStart: { x: 0, y: 0 },
         basePos: { x: 0, y: 0 },
-        rect: { x: 0, y: 0, w: 0, h: 0 }
+        rect: { x: 0, y: 0, w: 0, h: 0 },
+        // Screensaver state (normalized 0-1 relative to screen area)
+        logoState: {
+            x: 0.5,
+            y: 0.5,
+            vx: 0.008,
+            vy: 0.008
+        }
     };
 }
 
-export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState) {
+export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState, logoImg) {
     const sourceImg = processedMonitor && processedMonitor.canvas ? processedMonitor.canvas : monitorImg;
     const screenMaskCanvas = processedMonitor ? processedMonitor.screenMaskCanvas : null;
 
@@ -62,6 +69,40 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
         const blueY = (baseH - blueH) / 2 + (freeY / 2) * blueOffsetY;
 
         tempCtx.fillRect(blueX, blueY, blueW, blueH);
+
+        // Draw bouncing logo if available
+        if (logoImg) {
+            const logo = monitorState.logoState;
+            
+            // Logo size (e.g., 20% of the blue screen width)
+            const logoSize = Math.min(blueW, blueH) * 0.25;
+            const logoW = logoSize;
+            const logoH = logoSize * (logoImg.height / logoImg.width);
+
+            // Update position
+            logo.x += logo.vx;
+            logo.y += logo.vy;
+
+            // Boundary checks (normalized coordinates)
+            // The available width for x is 1.0. The logo takes up (logoW / blueW) fraction of that width.
+            const logoFracW = logoW / blueW;
+            const logoFracH = logoH / blueH;
+
+            if (logo.x <= 0 || logo.x + logoFracW >= 1) {
+                logo.vx *= -1;
+                logo.x = Math.max(0, Math.min(1 - logoFracW, logo.x));
+            }
+            if (logo.y <= 0 || logo.y + logoFracH >= 1) {
+                logo.vy *= -1;
+                logo.y = Math.max(0, Math.min(1 - logoFracH, logo.y));
+            }
+
+            // Draw logo
+            const drawX = blueX + logo.x * blueW;
+            const drawY = blueY + logo.y * blueH;
+            
+            tempCtx.drawImage(logoImg, drawX, drawY, logoW, logoH);
+        }
 
         tempCtx.globalCompositeOperation = 'destination-in';
         tempCtx.drawImage(screenMaskCanvas, 0, 0, baseW, baseH);

@@ -18,6 +18,7 @@ const loader = document.getElementById('loader');
 let bedroomImg = null;
 let cityscapeImg = null;
 let monitorImg = null;
+let logoImg = null;
 let processedBedroom = null; // { canvas, windowBox }
 let processedMonitor = null; // { canvas, windowBox, screenMaskCanvas }
 let cityscapeConfig = { ...DEFAULT_CITYSCAPE_CONFIG };
@@ -29,25 +30,28 @@ async function init() {
         resize();
         window.addEventListener('resize', resize);
 
+        // Interaction no longer needs to request render explicitly if we loop
         setupInteraction(
             canvas,
             monitorState,
             () => processedBedroom,
             monitorConfig,
-            () => requestAnimationFrame(renderCurrent)
+            () => {} // No-op for requestRender, as we will loop
         );
 
-        const [bedroom, cityscape, cityConf, monitor, monConf] = await Promise.all([
+        const [bedroom, cityscape, cityConf, monitor, monConf, logo] = await Promise.all([
             loadImage(ASSETS.bedroom),
             loadImage(ASSETS.cityscape),
             loadConfig(CONFIG_URL),
             loadImage(ASSETS.monitor),
-            loadConfig(MONITOR_CONFIG_URL)
+            loadConfig(MONITOR_CONFIG_URL),
+            loadImage(ASSETS.logo)
         ]);
 
         bedroomImg = bedroom;
         cityscapeImg = cityscape;
         monitorImg = monitor;
+        logoImg = logo;
 
         if (cityConf && typeof cityConf === 'object') {
             cityscapeConfig = {
@@ -94,11 +98,17 @@ async function init() {
 
         loader.classList.add('hidden');
 
-        requestAnimationFrame(renderCurrent);
+        // Start continuous loop
+        loop();
     } catch (e) {
         loader.textContent = 'Error loading assets.';
         console.error(e);
     }
+}
+
+function loop() {
+    renderCurrent();
+    requestAnimationFrame(loop);
 }
 
 function renderCurrent() {
@@ -111,7 +121,8 @@ function renderCurrent() {
         monitorImg,
         processedMonitor,
         monitorConfig,
-        monitorState
+        monitorState,
+        logoImg
     );
 }
 
