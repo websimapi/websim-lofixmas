@@ -48,22 +48,39 @@ async function init() {
         // Resize canvas immediately to fit screen
         resize();
         window.addEventListener('resize', resize);
+        setupInteraction();
 
         // Load images and config
-        const [bedroom, cityscape, config] = await Promise.all([
+        const [bedroom, cityscape, cityConf, monitor, monConf] = await Promise.all([
             loadImage(ASSETS.bedroom),
             loadImage(ASSETS.cityscape),
-            loadConfig(CONFIG_URL)
+            loadConfig(CONFIG_URL),
+            loadImage(ASSETS.monitor),
+            loadConfig(MONITOR_CONFIG_URL)
         ]);
 
         bedroomImg = bedroom;
         cityscapeImg = cityscape;
-        if (config && typeof config === 'object') {
+        monitorImg = monitor;
+
+        if (cityConf && typeof cityConf === 'object') {
             cityscapeConfig = {
-                scale: typeof config.scale === 'number' ? config.scale : 1.0,
-                offsetX: typeof config.offsetX === 'number' ? config.offsetX : 0.0,
-                offsetY: typeof config.offsetY === 'number' ? config.offsetY : 0.0
+                scale: typeof cityConf.scale === 'number' ? cityConf.scale : 1.0,
+                offsetX: typeof cityConf.offsetX === 'number' ? cityConf.offsetX : 0.0,
+                offsetY: typeof cityConf.offsetY === 'number' ? cityConf.offsetY : 0.0
             };
+        }
+
+        if (monConf && typeof monConf === 'object') {
+            monitorConfig = {
+                x: typeof monConf.x === 'number' ? monConf.x : 0.5,
+                y: typeof monConf.y === 'number' ? monConf.y : 0.65,
+                scale: typeof monConf.scale === 'number' ? monConf.scale : 0.25,
+                zIndex: typeof monConf.zIndex === 'number' ? monConf.zIndex : 10
+            };
+            // Initialize state position
+            monitorState.x = monitorConfig.x;
+            monitorState.y = monitorConfig.y;
         }
 
         // Process the bedroom image to create transparency in the window
@@ -79,6 +96,75 @@ async function init() {
         loader.textContent = "Error loading assets.";
         console.error(e);
     }
+}
+
+function setupInteraction() {
+    // Mouse events
+    canvas.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+    
+    // Touch events
+    canvas.addEventListener('touchstart', (e) => handlePointerDown(e.touches[0]));
+    window.addEventListener('touchmove', (e) => {
+        // prevent scrolling
+        if (monitorState.dragging) e.preventDefault(); 
+        handlePointerMove(e.touches[0]);
+    }, { passive: false });
+    window.addEventListener('touchend', handlePointerUp);
+}
+
+function handlePointerDown(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Check collision with monitor rect
+    if (x >= monitorState.rect.x && 
+        x <= monitorState.rect.x + monitorState.rect.w &&
+        y >= monitorState.rect.y && 
+        y <= monitorState.rect.y + monitorState.rect.h) {
+            
+        monitorState.dragging = true;
+        monitorState.dragStart = { x, y };
+        monitorState.basePos = { x: monitorState.x, y: monitorState.y };
+    }
+}
+
+function handlePointerMove(e) {
+    if (!monitorState.dragging || !processedBedroom) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const currentX = e.clientX - rect.left;
+    const currentY = e.clientY - rect.top;
+
+    const deltaX = currentX - monitorState.dragStart.x;
+    const deltaY = currentY - monitorState.dragStart.y;
+
+    // Get render dimensions to normalize movement
+    const { canvas: bedroomCanvas } = processedBedroom;
+    const transform = computeCoverTransform(
+        bedroomCanvas.width,
+        bedroomCanvas.height,
+        canvas.width,
+        canvas.height
+    );
+
+    // Convert pixel delta to normalized coordinate delta
+    monitorState.x = monitorState.basePos.x + deltaX / transform.renderW;
+    monitorState.y = monitorState.basePos.y + deltaY / transform.renderH;
+
+    // Update rect based on new position
+    monitorState.rect.x = monitorState.x - monitorConfig.scale * monitorState.rect.w / 2;
+    monitorState.rect.y = monitorState.y - monitorConfig.scale * monitorState.rect.h / 2;
+
+    requestAnimationFrame(render);
+}
+
+function handlePointerUp() {
+    if (!monitorState.dragging) return;
+
+    monitorState.dragging = false;
 }
 
 function resize() {
