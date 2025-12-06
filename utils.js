@@ -28,16 +28,19 @@ export function computeCoverTransform(imgWidth, imgHeight, canvasWidth, canvasHe
 
     let renderW, renderH, offsetX, offsetY;
 
+    // Use "contain" behavior: fit the entire image inside the canvas
     if (canvasRatio > imgRatio) {
+        // Canvas is relatively wider than the image: match height
+        renderH = canvasHeight;
+        renderW = canvasHeight * imgRatio;
+        offsetX = (canvasWidth - renderW) / 2;
+        offsetY = 0;
+    } else {
+        // Canvas is relatively taller than the image: match width
         renderW = canvasWidth;
         renderH = canvasWidth / imgRatio;
         offsetX = 0;
         offsetY = (canvasHeight - renderH) / 2;
-    } else {
-        renderW = canvasHeight * imgRatio;
-        renderH = canvasHeight;
-        offsetX = (canvasWidth - renderW) / 2;
-        offsetY = 0;
     }
 
     return { offsetX, offsetY, renderW, renderH };
