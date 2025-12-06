@@ -429,6 +429,11 @@ function createMaskedMonitor(img) {
             const r = data[index];
             const g = data[index + 1];
             const b = data[index + 2];
+            const a = data[index + 3]; // original alpha
+
+            // Only consider pixels that were originally opaque (or semi-opaque)
+            // so already-transparent regions never contribute to the blue-screen mask.
+            if (a === 0) continue;
 
             const maxVal = Math.max(r, g, b);
             if (maxVal < darkThreshold) {
