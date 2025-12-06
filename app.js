@@ -168,7 +168,7 @@ function createMaskedBedroom(img) {
 /**
  * Helper to simulate object-fit: cover on canvas
  */
-function drawCover(ctx, img, canvasWidth, canvasHeight, scale = 1) {
+function drawCover(ctx, img, canvasWidth, canvasHeight) {
     const imgRatio = img.width / img.height;
     const canvasRatio = canvasWidth / canvasHeight;
 
@@ -186,11 +186,33 @@ function drawCover(ctx, img, canvasWidth, canvasHeight, scale = 1) {
         offsetY = 0;
     }
 
-    // Apply additional scaling (scale < 1 = zoom out, scale > 1 = zoom in)
-    renderW *= scale;
-    renderH *= scale;
-    offsetX = (canvasWidth - renderW) / 2;
-    offsetY = (canvasHeight - renderH) / 2;
+    ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
+}
+
+function drawCityscape(ctx, img, canvasWidth, canvasHeight) {
+    const imgRatio = img.width / img.height;
+    const canvasRatio = canvasWidth / canvasHeight;
+
+    let renderW, renderH;
+
+    // Calculate dimensions as if we were covering the screen
+    if (canvasRatio > imgRatio) {
+        renderW = canvasWidth;
+        renderH = canvasWidth / imgRatio;
+    } else {
+        renderW = canvasHeight * imgRatio;
+        renderH = canvasHeight;
+    }
+
+    // Zoom out (scale down) to show more content
+    const zoomFactor = 0.7;
+    renderW *= zoomFactor;
+    renderH *= zoomFactor;
+
+    // Align to the right side (where the window is) and center vertically
+    // This ensures the image covers the window region despite being smaller
+    const offsetX = canvasWidth - renderW;
+    const offsetY = (canvasHeight - renderH) / 2;
 
     ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
 }
@@ -201,16 +223,15 @@ function render() {
 
     // 1. Draw Cityscape (Background)
     // We want the cityscape to feel like it's "outside". 
-    // We draw it covering the screen.
+    // Use custom draw to zoom out and fit more content in the window region
     if (cityscapeImg) {
-        // Slightly zoomed out so more of the cityscape fits inside the window region
-        drawCover(ctx, cityscapeImg, canvas.width, canvas.height, 0.85);
+        drawCityscape(ctx, cityscapeImg, canvas.width, canvas.height);
     }
 
     // 2. Draw Bedroom (Foreground with hole)
     // This sits on top.
     if (processedBedroomCanvas) {
-        drawCover(ctx, processedBedroomCanvas, canvas.width, canvas.height, 1);
+        drawCover(ctx, processedBedroomCanvas, canvas.width, canvas.height);
     }
 
     // Optional: could add a requestAnimationFrame here for animation effects (rain, flickering lights)
