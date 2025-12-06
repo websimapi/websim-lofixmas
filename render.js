@@ -78,8 +78,8 @@ export function renderScene(
 
 function drawPlacedItem(ctx, transform, img, config, state) {
     const scale = config.scale || 0.2;
-    const posX = config.x || 0.5;
-    const posY = config.y || 0.5;
+    const posX = state ? state.x : (config.x || 0.5);
+    const posY = state ? state.y : (config.y || 0.5);
     
     const centerX = transform.offsetX + posX * transform.renderW;
     const centerY = transform.offsetY + posY * transform.renderH;
@@ -91,12 +91,8 @@ function drawPlacedItem(ctx, transform, img, config, state) {
     const x = centerX - baseW / 2;
     const y = centerY - baseH / 2;
 
-    // Update rect for hit-testing / dragging
-    if (state && state.rect) {
-        state.rect.x = x;
-        state.rect.y = y;
-        state.rect.w = baseW;
-        state.rect.h = baseH;
+    if (state) {
+        state.rect = { x, y, w: baseW, h: baseH };
     }
 
     if (config.flipHorizontal) {

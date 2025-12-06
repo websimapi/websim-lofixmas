@@ -27,13 +27,7 @@ let cityscapeConfig = { ...DEFAULT_CITYSCAPE_CONFIG };
 let monitorConfig = { ...DEFAULT_MONITOR_CONFIG };
 let bearConfig = { ...DEFAULT_BEAR_CONFIG };
 let monitorState = createMonitorState(monitorConfig);
-// Bear interaction state
-let bearState = {
-    dragging: false,
-    dragStart: { x: 0, y: 0 },
-    basePos: { x: 0, y: 0 },
-    rect: { x: 0, y: 0, w: 0, h: 0 }
-};
+let bearState = { x: DEFAULT_BEAR_CONFIG.x, y: DEFAULT_BEAR_CONFIG.y, dragging: false, rect: { x: 0, y: 0, w: 0, h: 0 } };
 let snowState = createSnowState();
 let lastTime = 0;
 
@@ -42,15 +36,16 @@ async function init() {
         resize();
         window.addEventListener('resize', resize);
 
-        // Interaction no longer needs to request render explicitly if we loop
+        // Interaction setup with multiple items
+        const interactables = [
+            { id: 'santa_bear', state: bearState },
+            { id: 'monitor', state: monitorState }
+        ];
+
         setupInteraction(
             canvas,
-            monitorState,
-            bearState,
-            () => processedBedroom,
-            monitorConfig,
-            bearConfig,
-            () => {} // No-op for requestRender, as we will loop
+            interactables,
+            () => processedBedroom
         );
 
         const [bedroom, cityscape, settings, monitor, logo, bear] = await Promise.all([
@@ -118,6 +113,8 @@ async function init() {
                     scale: typeof b.scale === 'number' ? b.scale : DEFAULT_BEAR_CONFIG.scale,
                     flipHorizontal: typeof b.flipHorizontal === 'boolean' ? b.flipHorizontal : DEFAULT_BEAR_CONFIG.flipHorizontal
                 };
+                bearState.x = bearConfig.x;
+                bearState.y = bearConfig.y;
             }
         }
 
