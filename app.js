@@ -21,7 +21,7 @@ const CONFIG_URL = '/cityscape-config.json';
 // Configuration for window detection
 const DETECTION_CONFIG = {
     // RGB threshold below which a pixel is considered "black"
-    darkThreshold: 35, 
+    darkThreshold: 55, 
     // Heuristic: The description places the window on the right. 
     // We ignore dark pixels on the far left to preserve shadows/black objects there.
     minXRatio: 0.3 
@@ -209,8 +209,35 @@ function createMaskedBedroom(img) {
 
     // Apply transparency only to the selected largest region
     if (bestSize > 0) {
-        for (let i = 0; i < selectedMask.length; i++) {
-            if (!selectedMask[i]) continue;
+        // 1. Fill islands: Capture any unconnected dark pixels within the main window bounding box
+        for (let y = bestBox.minY; y <= bestBox.maxY; y++) {
+            for (let x = bestBox.minX; x <= bestBox.maxX; x++) {
+                const idx = y * width + x;
+                if (darkMask[idx]) {
+                    selectedMask[idx] = 1;
+                }
+            }
+        }
+
+        // 2. Dilate: Expand the mask by 1 pixel to clean up anti-aliased edges and leftovers
+        const dilatedMask = new Uint8Array(selectedMask.length);
+        dilatedMask.set(selectedMask);
+
+        for (let i = 0; i < width * height; i++) {
+            if (selectedMask[i]) {
+                const cx = i % width;
+                const cy = (i / width) | 0;
+
+                // Expand to 4 neighbors
+                if (cx + 1 < width) dilatedMask[i + 1] = 1;
+                if (cx - 1 >= 0) dilatedMask[i - 1] = 1;
+                if (cy + 1 < height) dilatedMask[i + width] = 1;
+                if (cy - 1 >= 0) dilatedMask[i - width] = 1;
+            }
+        }
+
+        for (let i = 0; i < dilatedMask.length; i++) {
+            if (!dilatedMask[i]) continue;
             const index = i * 4;
             data[index + 3] = 0;
         }
