@@ -28,7 +28,8 @@ let monitorConfig = {
         scaleX: 1.0,
         scaleY: 1.0,
         offsetX: 0.0,
-        offsetY: 0.0
+        offsetY: 0.0,
+        color: '#0044ff'
     }
 };
 let monitorState = {
@@ -101,7 +102,10 @@ async function init() {
                         : 0.0,
                     offsetY: monConf.blueScreen && typeof monConf.blueScreen.offsetY === 'number'
                         ? monConf.blueScreen.offsetY
-                        : 0.0
+                        : 0.0,
+                    color: typeof monConf.blueScreen === 'object' && typeof monConf.blueScreen.color === 'string'
+                        ? monConf.blueScreen.color
+                        : '#0044ff'
                 }
             };
             // Initialize state position
@@ -772,6 +776,7 @@ function drawMonitor(ctx, transform) {
     const blueScaleY = typeof blueScreenCfg.scaleY === 'number' ? blueScreenCfg.scaleY : 1.0;
     const blueOffsetX = typeof blueScreenCfg.offsetX === 'number' ? blueScreenCfg.offsetX : 0.0; // [-1, 1]
     const blueOffsetY = typeof blueScreenCfg.offsetY === 'number' ? blueScreenCfg.offsetY : 0.0; // [-1, 1]
+    const blueColor = typeof blueScreenCfg.color === 'string' ? blueScreenCfg.color : '#0044ff';
 
     // Center position in canvas space (monitorState.x/y are normalized to bedroom render)
     const centerX = transform.offsetX + monitorState.x * transform.renderW;
@@ -802,7 +807,7 @@ function drawMonitor(ctx, transform) {
 
         // Fill blue region inside the monitor area, with scale/offset from JSON
         tempCtx.clearRect(0, 0, baseW, baseH);
-        tempCtx.fillStyle = '#0044ff';
+        tempCtx.fillStyle = blueColor;
 
         // Clamp blue scale to [0, 1] per axis so it stays inside the monitor area
         const clampedBlueScaleX = Math.max(0, Math.min(1, blueScaleX));
