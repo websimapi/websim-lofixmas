@@ -17,7 +17,8 @@ export function renderScene(
     bearConfig,
     bearState,
     timestamp,
-    snowState
+    snowState,
+    pan = { x: 0.5, y: 0.5 }
 ) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#050505';
@@ -25,7 +26,7 @@ export function renderScene(
 
     if (!processedBedroom || !processedBedroom.windowBox || !cityscapeImg) {
         if (processedBedroom && processedBedroom.canvas) {
-            drawCover(ctx, processedBedroom.canvas, canvas.width, canvas.height);
+            drawCover(ctx, processedBedroom.canvas, canvas.width, canvas.height, pan.x, pan.y);
         }
         return;
     }
@@ -36,7 +37,9 @@ export function renderScene(
         bedroomCanvas.width,
         bedroomCanvas.height,
         canvas.width,
-        canvas.height
+        canvas.height,
+        pan.x,
+        pan.y
     );
 
     const windowCanvasX = transform.offsetX + windowBox.x * transform.renderW;
@@ -65,7 +68,7 @@ export function renderScene(
         );
     }
 
-    drawCover(ctx, bedroomCanvas, canvas.width, canvas.height);
+    drawCover(ctx, bedroomCanvas, canvas.width, canvas.height, pan.x, pan.y);
 
     if (bearImg) {
         drawPlacedItem(ctx, transform, bearImg, bearConfig, bearState);

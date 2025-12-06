@@ -22,24 +22,34 @@ export function loadConfig(url) {
         });
 }
 
-export function computeCoverTransform(imgWidth, imgHeight, canvasWidth, canvasHeight) {
+export function computeCoverTransform(imgWidth, imgHeight, canvasWidth, canvasHeight, panX = 0.5, panY = 0.5) {
     const imgRatio = imgWidth / imgHeight;
+    const canvasRatio = canvasWidth / canvasHeight;
 
-    // Always match the canvas width (no vertical bars), center vertically
-    const renderW = canvasWidth;
-    const renderH = canvasWidth / imgRatio;
-    const offsetX = 0;
-    const offsetY = (canvasHeight - renderH) / 2;
+    let renderW, renderH;
+
+    if (canvasRatio > imgRatio) {
+        renderW = canvasWidth;
+        renderH = canvasWidth / imgRatio;
+    } else {
+        renderW = canvasHeight * imgRatio;
+        renderH = canvasHeight;
+    }
+
+    const offsetX = (canvasWidth - renderW) * panX;
+    const offsetY = (canvasHeight - renderH) * panY;
 
     return { offsetX, offsetY, renderW, renderH };
 }
 
-export function drawCover(ctx, img, canvasWidth, canvasHeight) {
+export function drawCover(ctx, img, canvasWidth, canvasHeight, panX = 0.5, panY = 0.5) {
     const { offsetX, offsetY, renderW, renderH } = computeCoverTransform(
         img.width,
         img.height,
         canvasWidth,
-        canvasHeight
+        canvasHeight,
+        panX,
+        panY
     );
 
     ctx.drawImage(img, offsetX, offsetY, renderW, renderH);

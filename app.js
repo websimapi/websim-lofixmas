@@ -5,7 +5,7 @@ import {
     DEFAULT_MONITOR_CONFIG,
     DEFAULT_BEAR_CONFIG
 } from './config.js';
-import { loadImage, loadConfig } from './utils.js';
+import { loadImage, loadConfig, computeCoverTransform } from './utils.js';
 import { createMaskedBedroom, createMaskedMonitor } from './imageProcessing.js';
 import { createMonitorState } from './monitor.js';
 import { setupInteraction } from './interaction.js';
@@ -31,10 +31,18 @@ let bearState = { x: DEFAULT_BEAR_CONFIG.x, y: DEFAULT_BEAR_CONFIG.y, dragging: 
 let snowState = createSnowState();
 let lastTime = 0;
 
+// View panning state
+let mouse = { x: 0.5, y: 0.5 };
+let smoothMouse = { x: 0.5, y: 0.5 };
+
 async function init() {
     try {
         resize();
         window.addEventListener('resize', resize);
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX / window.innerWidth;
+            mouse.y = e.clientY / window.innerHeight;
+        });
 
         // Interaction setup with multiple items
         const interactables = [
@@ -45,7 +53,19 @@ async function init() {
         setupInteraction(
             canvas,
             interactables,
-            () => processedBedroom
+            () => processedBedroom,
+            () => {
+                // Provide current transform for accurate dragging
+                if (!processedBedroom) return null;
+                return computeCoverTransform(
+                    processedBedroom.canvas.width,
+                    processedBedroom.canvas.height,
+                    canvas.width,
+                    canvas.height,
+                    smoothMouse.x,
+                    smoothMouse.y
+                );
+            }
         );
 
         const [bedroom, cityscape, settings, monitor, logo, bear] = await Promise.all([
@@ -138,6 +158,11 @@ function loop(timestamp) {
     const dt = (timestamp - lastTime) / 1000;
     lastTime = timestamp;
 
+    // Smooth mouse movement for panning
+    const smoothing = 0.05;
+    smoothMouse.x += (mouse.x - smoothMouse.x) * smoothing;
+    smoothMouse.y += (mouse.y - smoothMouse.y) * smoothing;
+
     // Clamp dt to avoid huge jumps
     const safeDt = Math.min(dt, 0.1);
     
@@ -163,7 +188,8 @@ function renderCurrent(timestamp) {
         bearConfig,
         bearState,
         timestamp,
-        snowState
+        snowState,
+        smoothMouse // Pass smoothed mouse as pan state
     );
 }
 

@@ -1,7 +1,9 @@
 import { computeCoverTransform } from './utils.js';
 
-export function setupInteraction(canvas, items, getProcessedBedroom) {
+export function setupInteraction(canvas, items, getProcessedBedroom, getTransform) {
     let activeItem = null;
+    // Store offset from item center/top-left to mouse click position in normalized coordinates
+    let dragOffset = { x: 0, y: 0 };
 
     const handleDown = (e) => {
         const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
@@ -25,9 +27,30 @@ export function setupInteraction(canvas, items, getProcessedBedroom) {
             ) {
                 activeItem = item;
                 state.dragging = true;
-                state.dragStart = { x, y };
-                state.basePos = { x: state.x, y: state.y };
                 
+                // Calculate grab offset in image-normalized coordinates
+                // We need the current transform to do this reverse projection
+                const processedBedroom = getProcessedBedroom();
+                if (processedBedroom) {
+                    const { canvas: bedroomCanvas } = processedBedroom;
+                    const transform = getTransform ? getTransform() : computeCoverTransform(
+                        bedroomCanvas.width,
+                        bedroomCanvas.height,
+                        canvas.width,
+                        canvas.height
+                    );
+                    
+                    // Mouse pos in image coords (0-1)
+                    const mouseImageX = (x - transform.offsetX) / transform.renderW;
+                    const mouseImageY = (y - transform.offsetY) / transform.renderH;
+                    
+                    // Offset relative to the item's current position
+                    dragOffset = {
+                        x: mouseImageX - state.x,
+                        y: mouseImageY - state.y
+                    };
+                }
+
                 if (e.type === 'touchstart') e.preventDefault();
                 break;
             }
@@ -51,19 +74,23 @@ export function setupInteraction(canvas, items, getProcessedBedroom) {
         const currentX = clientX - rect.left;
         const currentY = clientY - rect.top;
 
-        const deltaX = currentX - state.dragStart.x;
-        const deltaY = currentY - state.dragStart.y;
-
         const { canvas: bedroomCanvas } = processedBedroom;
-        const transform = computeCoverTransform(
+        
+        // Use provided transform getter to support panning
+        const transform = getTransform ? getTransform() : computeCoverTransform(
             bedroomCanvas.width,
             bedroomCanvas.height,
             canvas.width,
             canvas.height
         );
 
-        state.x = state.basePos.x + deltaX / transform.renderW;
-        state.y = state.basePos.y + deltaY / transform.renderH;
+        // Project screen position back to image normalized coordinates
+        const mouseImageX = (currentX - transform.offsetX) / transform.renderW;
+        const mouseImageY = (currentY - transform.offsetY) / transform.renderH;
+
+        // Apply original drag offset to keep item under cursor correctly
+        state.x = mouseImageX - dragOffset.x;
+        state.y = mouseImageY - dragOffset.y;
 
         console.log(`Position [${activeItem.id}]:`, {
             x: state.x,
