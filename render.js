@@ -13,6 +13,8 @@ export function renderScene(
     monitorConfig,
     monitorState,
     logoImg,
+    bearImg,
+    bearConfig,
     timestamp,
     snowState
 ) {
@@ -64,8 +66,38 @@ export function renderScene(
 
     drawCover(ctx, bedroomCanvas, canvas.width, canvas.height);
 
+    if (bearImg) {
+        drawPlacedItem(ctx, transform, bearImg, bearConfig);
+    }
+
     if (monitorImg) {
         drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState, logoImg, timestamp);
+    }
+}
+
+function drawPlacedItem(ctx, transform, img, config) {
+    const scale = config.scale || 0.2;
+    const posX = config.x || 0.5;
+    const posY = config.y || 0.5;
+    
+    const centerX = transform.offsetX + posX * transform.renderW;
+    const centerY = transform.offsetY + posY * transform.renderH;
+
+    const baseH = transform.renderH * scale;
+    const aspect = img.width / img.height;
+    const baseW = baseH * aspect;
+
+    const x = centerX - baseW / 2;
+    const y = centerY - baseH / 2;
+
+    if (config.flipHorizontal) {
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, -baseW / 2, -baseH / 2, baseW, baseH);
+        ctx.restore();
+    } else {
+        ctx.drawImage(img, x, y, baseW, baseH);
     }
 }
 

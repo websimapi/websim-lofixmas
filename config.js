@@ -2,11 +2,11 @@ export const ASSETS = {
     bedroom: '/create-a-cozy-lofistyle-bedroom-interior.jpg',
     cityscape: '/create-a-lofistyle-cityscape-scene-in-so.jpg',
     monitor: '/old-school-computer-monitor-solid-black-.png',
-    logo: '/win95_logo.png'
+    logo: '/win95_logo.png',
+    santa_bear: '/christmas-white-with-red-santa-hat-sitti.png'
 };
 
-export const CONFIG_URL = '/cityscape-config.json';
-export const MONITOR_CONFIG_URL = '/monitor-config.json';
+export const SETTINGS_URL = '/settings.json';
 
 export const DETECTION_CONFIG = {
     darkThreshold: 55,
@@ -32,5 +32,12 @@ export const DEFAULT_MONITOR_CONFIG = {
         offsetY: 0.0,
         color: '#0044ff'
     }
+};
+
+export const DEFAULT_BEAR_CONFIG = {
+    x: 0.5,
+    y: 0.7,
+    scale: 0.2,
+    flipHorizontal: false
 };
 

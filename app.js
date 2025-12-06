@@ -1,9 +1,9 @@
 import {
     ASSETS,
-    CONFIG_URL,
-    MONITOR_CONFIG_URL,
+    SETTINGS_URL,
     DEFAULT_CITYSCAPE_CONFIG,
-    DEFAULT_MONITOR_CONFIG
+    DEFAULT_MONITOR_CONFIG,
+    DEFAULT_BEAR_CONFIG
 } from './config.js';
 import { loadImage, loadConfig } from './utils.js';
 import { createMaskedBedroom, createMaskedMonitor } from './imageProcessing.js';
@@ -20,10 +20,12 @@ let bedroomImg = null;
 let cityscapeImg = null;
 let monitorImg = null;
 let logoImg = null;
+let bearImg = null;
 let processedBedroom = null; // { canvas, windowBox }
 let processedMonitor = null; // { canvas, windowBox, screenMaskCanvas }
 let cityscapeConfig = { ...DEFAULT_CITYSCAPE_CONFIG };
 let monitorConfig = { ...DEFAULT_MONITOR_CONFIG };
+let bearConfig = { ...DEFAULT_BEAR_CONFIG };
 let monitorState = createMonitorState(monitorConfig);
 let snowState = createSnowState();
 let lastTime = 0;
@@ -42,58 +44,72 @@ async function init() {
             () => {} // No-op for requestRender, as we will loop
         );
 
-        const [bedroom, cityscape, cityConf, monitor, monConf, logo] = await Promise.all([
+        const [bedroom, cityscape, settings, monitor, logo, bear] = await Promise.all([
             loadImage(ASSETS.bedroom),
             loadImage(ASSETS.cityscape),
-            loadConfig(CONFIG_URL),
+            loadConfig(SETTINGS_URL),
             loadImage(ASSETS.monitor),
-            loadConfig(MONITOR_CONFIG_URL),
-            loadImage(ASSETS.logo)
+            loadImage(ASSETS.logo),
+            loadImage(ASSETS.santa_bear)
         ]);
 
         bedroomImg = bedroom;
         cityscapeImg = cityscape;
         monitorImg = monitor;
         logoImg = logo;
+        bearImg = bear;
 
-        if (cityConf && typeof cityConf === 'object') {
-            cityscapeConfig = {
-                scale: typeof cityConf.scale === 'number' ? cityConf.scale : DEFAULT_CITYSCAPE_CONFIG.scale,
-                offsetX: typeof cityConf.offsetX === 'number' ? cityConf.offsetX : DEFAULT_CITYSCAPE_CONFIG.offsetX,
-                offsetY: typeof cityConf.offsetY === 'number' ? cityConf.offsetY : DEFAULT_CITYSCAPE_CONFIG.offsetY
-            };
-        }
+        if (settings) {
+            if (settings.cityscape) {
+                const c = settings.cityscape;
+                cityscapeConfig = {
+                    scale: typeof c.scale === 'number' ? c.scale : DEFAULT_CITYSCAPE_CONFIG.scale,
+                    offsetX: typeof c.offsetX === 'number' ? c.offsetX : DEFAULT_CITYSCAPE_CONFIG.offsetX,
+                    offsetY: typeof c.offsetY === 'number' ? c.offsetY : DEFAULT_CITYSCAPE_CONFIG.offsetY
+                };
+            }
 
-        if (monConf && typeof monConf === 'object') {
-            monitorConfig = {
-                x: typeof monConf.x === 'number' ? monConf.x : DEFAULT_MONITOR_CONFIG.x,
-                y: typeof monConf.y === 'number' ? monConf.y : DEFAULT_MONITOR_CONFIG.y,
-                scale: typeof monConf.scale === 'number' ? monConf.scale : DEFAULT_MONITOR_CONFIG.scale,
-                zIndex: typeof monConf.zIndex === 'number' ? monConf.zIndex : DEFAULT_MONITOR_CONFIG.zIndex,
-                flipHorizontal: typeof monConf.flipHorizontal === 'boolean'
-                    ? monConf.flipHorizontal
-                    : DEFAULT_MONITOR_CONFIG.flipHorizontal,
-                blueScreen: {
-                    scaleX: monConf.blueScreen && typeof monConf.blueScreen.scaleX === 'number'
-                        ? monConf.blueScreen.scaleX
-                        : DEFAULT_MONITOR_CONFIG.blueScreen.scaleX,
-                    scaleY: monConf.blueScreen && typeof monConf.blueScreen.scaleY === 'number'
-                        ? monConf.blueScreen.scaleY
-                        : DEFAULT_MONITOR_CONFIG.blueScreen.scaleY,
-                    offsetX: monConf.blueScreen && typeof monConf.blueScreen.offsetX === 'number'
-                        ? monConf.blueScreen.offsetX
-                        : DEFAULT_MONITOR_CONFIG.blueScreen.offsetX,
-                    offsetY: monConf.blueScreen && typeof monConf.blueScreen.offsetY === 'number'
-                        ? monConf.blueScreen.offsetY
-                        : DEFAULT_MONITOR_CONFIG.blueScreen.offsetY,
-                    color: typeof monConf.blueScreen === 'object' && typeof monConf.blueScreen.color === 'string'
-                        ? monConf.blueScreen.color
-                        : DEFAULT_MONITOR_CONFIG.blueScreen.color
-                }
-            };
+            if (settings.monitor) {
+                const m = settings.monitor;
+                monitorConfig = {
+                    x: typeof m.x === 'number' ? m.x : DEFAULT_MONITOR_CONFIG.x,
+                    y: typeof m.y === 'number' ? m.y : DEFAULT_MONITOR_CONFIG.y,
+                    scale: typeof m.scale === 'number' ? m.scale : DEFAULT_MONITOR_CONFIG.scale,
+                    zIndex: typeof m.zIndex === 'number' ? m.zIndex : DEFAULT_MONITOR_CONFIG.zIndex,
+                    flipHorizontal: typeof m.flipHorizontal === 'boolean'
+                        ? m.flipHorizontal
+                        : DEFAULT_MONITOR_CONFIG.flipHorizontal,
+                    blueScreen: {
+                        scaleX: m.blueScreen && typeof m.blueScreen.scaleX === 'number'
+                            ? m.blueScreen.scaleX
+                            : DEFAULT_MONITOR_CONFIG.blueScreen.scaleX,
+                        scaleY: m.blueScreen && typeof m.blueScreen.scaleY === 'number'
+                            ? m.blueScreen.scaleY
+                            : DEFAULT_MONITOR_CONFIG.blueScreen.scaleY,
+                        offsetX: m.blueScreen && typeof m.blueScreen.offsetX === 'number'
+                            ? m.blueScreen.offsetX
+                            : DEFAULT_MONITOR_CONFIG.blueScreen.offsetX,
+                        offsetY: m.blueScreen && typeof m.blueScreen.offsetY === 'number'
+                            ? m.blueScreen.offsetY
+                            : DEFAULT_MONITOR_CONFIG.blueScreen.offsetY,
+                        color: typeof m.blueScreen === 'object' && typeof m.blueScreen.color === 'string'
+                            ? m.blueScreen.color
+                            : DEFAULT_MONITOR_CONFIG.blueScreen.color
+                    }
+                };
+                monitorState.x = monitorConfig.x;
+                monitorState.y = monitorConfig.y;
+            }
 
-            monitorState.x = monitorConfig.x;
-            monitorState.y = monitorConfig.y;
+            if (settings.santa_bear) {
+                const b = settings.santa_bear;
+                bearConfig = {
+                    x: typeof b.x === 'number' ? b.x : DEFAULT_BEAR_CONFIG.x,
+                    y: typeof b.y === 'number' ? b.y : DEFAULT_BEAR_CONFIG.y,
+                    scale: typeof b.scale === 'number' ? b.scale : DEFAULT_BEAR_CONFIG.scale,
+                    flipHorizontal: typeof b.flipHorizontal === 'boolean' ? b.flipHorizontal : DEFAULT_BEAR_CONFIG.flipHorizontal
+                };
+            }
         }
 
         processedBedroom = createMaskedBedroom(bedroomImg);
@@ -135,6 +151,8 @@ function renderCurrent(timestamp) {
         monitorConfig,
         monitorState,
         logoImg,
+        bearImg,
+        bearConfig,
         timestamp,
         snowState
     );
