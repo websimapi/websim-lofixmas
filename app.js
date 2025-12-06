@@ -20,7 +20,9 @@ let cityscapeConfig = {
 let monitorConfig = {
     x: 0.5,
     y: 0.65,
-    scale: 0.25
+    scale: 0.25,
+    zIndex: 10,
+    flipHorizontal: false
 };
 let monitorState = {
     x: 0.5,
@@ -76,7 +78,8 @@ async function init() {
                 x: typeof monConf.x === 'number' ? monConf.x : 0.5,
                 y: typeof monConf.y === 'number' ? monConf.y : 0.65,
                 scale: typeof monConf.scale === 'number' ? monConf.scale : 0.25,
-                zIndex: typeof monConf.zIndex === 'number' ? monConf.zIndex : 10
+                zIndex: typeof monConf.zIndex === 'number' ? monConf.zIndex : 10,
+                flipHorizontal: typeof monConf.flipHorizontal === 'boolean' ? monConf.flipHorizontal : false
             };
             // Initialize state position
             monitorState.x = monitorConfig.x;
@@ -153,6 +156,12 @@ function handlePointerMove(e) {
     // Convert pixel delta to normalized coordinate delta
     monitorState.x = monitorState.basePos.x + deltaX / transform.renderW;
     monitorState.y = monitorState.basePos.y + deltaY / transform.renderH;
+
+    // Log normalized position so you can reuse it in JSON later
+    console.log('Monitor position (normalized):', {
+        x: monitorState.x,
+        y: monitorState.y
+    });
 
     // Update rect based on new position
     monitorState.rect.x = monitorState.x - monitorConfig.scale * monitorState.rect.w / 2;
@@ -545,5 +554,14 @@ function drawMonitor(ctx, transform) {
     monitorState.rect.w = baseW;
     monitorState.rect.h = baseH;
 
-    ctx.drawImage(monitorImg, x, y, baseW, baseH);
+    // Draw monitor, optionally flipped horizontally based on config
+    if (monitorConfig.flipHorizontal) {
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.scale(-1, 1);
+        ctx.drawImage(monitorImg, -baseW / 2, -baseH / 2, baseW, baseH);
+        ctx.restore();
+    } else {
+        ctx.drawImage(monitorImg, x, y, baseW, baseH);
+    }
 }
