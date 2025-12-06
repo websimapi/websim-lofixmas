@@ -201,8 +201,47 @@ function createMaskedBedroom(img) {
         }
     }
 
-    // Apply transparency only to the selected largest region
+    // Expand the selected region slightly to include stray dark pixels near the window
     if (bestSize > 0) {
+        const expandedMask = new Uint8Array(selectedMask.length);
+        const dilationNeighbors = [
+            [1, 0], [-1, 0],
+            [0, 1], [0, -1],
+            [1, 1], [1, -1],
+            [-1, 1], [-1, -1]
+        ];
+
+        // One-pass dilation of the selected region using the original darkMask as a limit
+        for (let y = 0; y < height; y++) {
+            for (let x = minX; x < width; x++) {
+                const idx = y * width + x;
+                if (!darkMask[idx]) continue;
+
+                if (selectedMask[idx]) {
+                    expandedMask[idx] = 1;
+                    continue;
+                }
+
+                // If this dark pixel touches the main selected region, include it
+                for (let k = 0; k < dilationNeighbors.length; k++) {
+                    const nx = x + dilationNeighbors[k][0];
+                    const ny = y + dilationNeighbors[k][1];
+                    if (nx < minX || nx >= width || ny < 0 || ny >= height) continue;
+                    const nIdx = ny * width + nx;
+                    if (selectedMask[nIdx]) {
+                        expandedMask[idx] = 1;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Merge expansion into selectedMask
+        for (let i = 0; i < selectedMask.length; i++) {
+            if (expandedMask[i]) selectedMask[i] = 1;
+        }
+
+        // Apply transparency to the expanded selected region
         for (let i = 0; i < selectedMask.length; i++) {
             if (!selectedMask[i]) continue;
             const index = i * 4;
