@@ -168,7 +168,7 @@ function createMaskedBedroom(img) {
 /**
  * Helper to simulate object-fit: cover on canvas
  */
-function drawCover(ctx, img, canvasWidth, canvasHeight) {
+function drawCover(ctx, img, canvasWidth, canvasHeight, scale = 1) {
     const imgRatio = img.width / img.height;
     const canvasRatio = canvasWidth / canvasHeight;
 
@@ -186,6 +186,12 @@ function drawCover(ctx, img, canvasWidth, canvasHeight) {
         offsetY = 0;
     }
 
+    // Apply additional scaling (scale < 1 = zoom out, scale > 1 = zoom in)
+    renderW *= scale;
+    renderH *= scale;
+    offsetX = (canvasWidth - renderW) / 2;
+    offsetY = (canvasHeight - renderH) / 2;
+
     ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
 }
 
@@ -197,13 +203,14 @@ function render() {
     // We want the cityscape to feel like it's "outside". 
     // We draw it covering the screen.
     if (cityscapeImg) {
-        drawCover(ctx, cityscapeImg, canvas.width, canvas.height);
+        // Slightly zoomed out so more of the cityscape fits inside the window region
+        drawCover(ctx, cityscapeImg, canvas.width, canvas.height, 0.85);
     }
 
     // 2. Draw Bedroom (Foreground with hole)
     // This sits on top.
     if (processedBedroomCanvas) {
-        drawCover(ctx, processedBedroomCanvas, canvas.width, canvas.height);
+        drawCover(ctx, processedBedroomCanvas, canvas.width, canvas.height, 1);
     }
 
     // Optional: could add a requestAnimationFrame here for animation effects (rain, flickering lights)
