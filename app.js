@@ -27,6 +27,13 @@ let cityscapeConfig = { ...DEFAULT_CITYSCAPE_CONFIG };
 let monitorConfig = { ...DEFAULT_MONITOR_CONFIG };
 let bearConfig = { ...DEFAULT_BEAR_CONFIG };
 let monitorState = createMonitorState(monitorConfig);
+// Bear interaction state
+let bearState = {
+    dragging: false,
+    dragStart: { x: 0, y: 0 },
+    basePos: { x: 0, y: 0 },
+    rect: { x: 0, y: 0, w: 0, h: 0 }
+};
 let snowState = createSnowState();
 let lastTime = 0;
 
@@ -39,8 +46,10 @@ async function init() {
         setupInteraction(
             canvas,
             monitorState,
+            bearState,
             () => processedBedroom,
             monitorConfig,
+            bearConfig,
             () => {} // No-op for requestRender, as we will loop
         );
 
@@ -153,6 +162,7 @@ function renderCurrent(timestamp) {
         logoImg,
         bearImg,
         bearConfig,
+        bearState,
         timestamp,
         snowState
     );

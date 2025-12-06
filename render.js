@@ -15,6 +15,7 @@ export function renderScene(
     logoImg,
     bearImg,
     bearConfig,
+    bearState,
     timestamp,
     snowState
 ) {
@@ -67,7 +68,7 @@ export function renderScene(
     drawCover(ctx, bedroomCanvas, canvas.width, canvas.height);
 
     if (bearImg) {
-        drawPlacedItem(ctx, transform, bearImg, bearConfig);
+        drawPlacedItem(ctx, transform, bearImg, bearConfig, bearState);
     }
 
     if (monitorImg) {
@@ -75,7 +76,7 @@ export function renderScene(
     }
 }
 
-function drawPlacedItem(ctx, transform, img, config) {
+function drawPlacedItem(ctx, transform, img, config, state) {
     const scale = config.scale || 0.2;
     const posX = config.x || 0.5;
     const posY = config.y || 0.5;
@@ -89,6 +90,14 @@ function drawPlacedItem(ctx, transform, img, config) {
 
     const x = centerX - baseW / 2;
     const y = centerY - baseH / 2;
+
+    // Update rect for hit-testing / dragging
+    if (state && state.rect) {
+        state.rect.x = x;
+        state.rect.y = y;
+        state.rect.w = baseW;
+        state.rect.h = baseH;
+    }
 
     if (config.flipHorizontal) {
         ctx.save();
