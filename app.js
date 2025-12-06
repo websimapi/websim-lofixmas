@@ -64,6 +64,8 @@ async function init() {
         bearImg = bear;
 
         if (settings) {
+            console.log('Configuration loaded successfully:', settings);
+
             if (settings.cityscape) {
                 const c = settings.cityscape;
                 cityscapeConfig = {

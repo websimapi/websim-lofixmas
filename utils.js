@@ -9,7 +9,9 @@ export function loadImage(src) {
 }
 
 export function loadConfig(url) {
-    return fetch(url)
+    // Append timestamp to prevent caching issues
+    const finalUrl = `${url}?t=${Date.now()}`;
+    return fetch(finalUrl)
         .then(res => {
             if (!res.ok) throw new Error('Failed to load config');
             return res.json();
