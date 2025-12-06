@@ -23,7 +23,13 @@ let monitorConfig = {
     y: 0.65,
     scale: 0.25,
     zIndex: 10,
-    flipHorizontal: false
+    flipHorizontal: false,
+    blueScreen: {
+        scaleX: 1.0,
+        scaleY: 1.0,
+        offsetX: 0.0,
+        offsetY: 0.0
+    }
 };
 let monitorState = {
     x: 0.5,
@@ -84,8 +90,11 @@ async function init() {
                 zIndex: typeof monConf.zIndex === 'number' ? monConf.zIndex : 10,
                 flipHorizontal: typeof monConf.flipHorizontal === 'boolean' ? monConf.flipHorizontal : false,
                 blueScreen: {
-                    scale: monConf.blueScreen && typeof monConf.blueScreen.scale === 'number'
-                        ? monConf.blueScreen.scale
+                    scaleX: monConf.blueScreen && typeof monConf.blueScreen.scaleX === 'number'
+                        ? monConf.blueScreen.scaleX
+                        : 1.0,
+                    scaleY: monConf.blueScreen && typeof monConf.blueScreen.scaleY === 'number'
+                        ? monConf.blueScreen.scaleY
                         : 1.0,
                     offsetX: monConf.blueScreen && typeof monConf.blueScreen.offsetX === 'number'
                         ? monConf.blueScreen.offsetX
@@ -754,7 +763,8 @@ function drawMonitor(ctx, transform) {
 
     // Blue screen render settings from JSON
     const blueScreenCfg = monitorConfig.blueScreen || {};
-    const blueScale = typeof blueScreenCfg.scale === 'number' ? blueScreenCfg.scale : 1.0;
+    const blueScaleX = typeof blueScreenCfg.scaleX === 'number' ? blueScreenCfg.scaleX : 1.0;
+    const blueScaleY = typeof blueScreenCfg.scaleY === 'number' ? blueScreenCfg.scaleY : 1.0;
     const blueOffsetX = typeof blueScreenCfg.offsetX === 'number' ? blueScreenCfg.offsetX : 0.0; // [-1, 1]
     const blueOffsetY = typeof blueScreenCfg.offsetY === 'number' ? blueScreenCfg.offsetY : 0.0; // [-1, 1]
 
@@ -789,10 +799,11 @@ function drawMonitor(ctx, transform) {
         tempCtx.clearRect(0, 0, baseW, baseH);
         tempCtx.fillStyle = '#0044ff';
 
-        // Clamp blue scale to [0, 1] so it stays inside the monitor area
-        const clampedBlueScale = Math.max(0, Math.min(1, blueScale));
-        const blueW = baseW * clampedBlueScale;
-        const blueH = baseH * clampedBlueScale;
+        // Clamp blue scale to [0, 1] per axis so it stays inside the monitor area
+        const clampedBlueScaleX = Math.max(0, Math.min(1, blueScaleX));
+        const clampedBlueScaleY = Math.max(0, Math.min(1, blueScaleY));
+        const blueW = baseW * clampedBlueScaleX;
+        const blueH = baseH * clampedBlueScaleY;
 
         const freeX = baseW - blueW;
         const freeY = baseH - blueH;
