@@ -1,3 +1,15 @@
+import { 
+    loadImage, 
+    loadConfig, 
+    computeCoverTransform, 
+    drawCover, 
+    drawCityscapeInWindow 
+} from './utils.js';
+import { 
+    createMaskedBedroom, 
+    createMaskedMonitor 
+} from './processors.js';
+
 const ASSETS = {
     bedroom: '/create-a-cozy-lofistyle-bedroom-interior.jpg',
     cityscape: '/create-a-lofistyle-cityscape-scene-in-so.jpg',
