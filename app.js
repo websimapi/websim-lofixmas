@@ -10,6 +10,7 @@ import { createMaskedBedroom, createMaskedMonitor } from './imageProcessing.js';
 import { createMonitorState } from './monitor.js';
 import { setupInteraction } from './interaction.js';
 import { renderScene } from './render.js';
+import { createSnowState, updateSnow } from './snow.js';
 
 const canvas = document.getElementById('main-canvas');
 const ctx = canvas.getContext('2d');
@@ -24,6 +25,8 @@ let processedMonitor = null; // { canvas, windowBox, screenMaskCanvas }
 let cityscapeConfig = { ...DEFAULT_CITYSCAPE_CONFIG };
 let monitorConfig = { ...DEFAULT_MONITOR_CONFIG };
 let monitorState = createMonitorState(monitorConfig);
+let snowState = createSnowState();
+let lastTime = 0;
 
 async function init() {
     try {
@@ -107,6 +110,15 @@ async function init() {
 }
 
 function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = (timestamp - lastTime) / 1000;
+    lastTime = timestamp;
+
+    // Clamp dt to avoid huge jumps
+    const safeDt = Math.min(dt, 0.1);
+    
+    updateSnow(snowState, safeDt);
+
     renderCurrent(timestamp);
     requestAnimationFrame(loop);
 }
@@ -123,7 +135,8 @@ function renderCurrent(timestamp) {
         monitorConfig,
         monitorState,
         logoImg,
-        timestamp
+        timestamp,
+        snowState
     );
 }
 

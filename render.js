@@ -1,5 +1,6 @@
 import { computeCoverTransform, drawCover, drawCityscapeInWindow } from './utils.js';
 import { drawMonitor } from './monitor.js';
+import { drawSnow } from './snow.js';
 
 export function renderScene(
     ctx,
@@ -12,7 +13,8 @@ export function renderScene(
     monitorConfig,
     monitorState,
     logoImg,
-    timestamp
+    timestamp,
+    snowState
 ) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#050505';
@@ -48,6 +50,17 @@ export function renderScene(
         windowCanvasH,
         cityscapeConfig
     );
+
+    if (snowState) {
+        drawSnow(
+            ctx,
+            snowState,
+            windowCanvasX,
+            windowCanvasY,
+            windowCanvasW,
+            windowCanvasH
+        );
+    }
 
     drawCover(ctx, bedroomCanvas, canvas.width, canvas.height);
 
