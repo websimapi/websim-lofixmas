@@ -13,12 +13,10 @@ let processedBedroomCanvas = null;
 
 // Configuration for window detection
 const DETECTION_CONFIG = {
-    // RGB threshold below which a pixel is considered "black"
-    darkThreshold: 35, 
-    // Heuristic: The description places the window on the right. 
-    // We ignore dark pixels on the far left to preserve shadows/black objects there.
-    minXRatio: 0.3 
+    darkThreshold: 45 // Slightly increased to ensure we catch the whole window
 };
+
+let windowBounds = null; // Normalized {x, y, w, h} of the detected window
 
 async function init() {
     try {
@@ -33,7 +31,9 @@ async function init() {
         ]);
 
         // Process the bedroom image to create transparency in the window
-        processedBedroomCanvas = createMaskedBedroom(bedroomImg);
+        const result = createMaskedBedroom(bedroomImg);
+        processedBedroomCanvas = result.canvas;
+        windowBounds = result.bounds;
 
         // Hide loader
         loader.classList.add('hidden');
