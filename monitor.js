@@ -12,8 +12,8 @@ export function createMonitorState(monitorConfig) {
         logoState: {
             x: 0.5,
             y: 0.5,
-            vx: 0.008,
-            vy: 0.008
+            vx: 0.002,
+            vy: 0.002
         }
     };
 }
@@ -74,8 +74,26 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
         if (logoImg) {
             const logo = monitorState.logoState;
             
-            // Logo size (e.g., 20% of the blue screen width)
-            const logoSize = Math.min(blueW, blueH) * 0.25;
+            // Determine bounds for the logo
+            let boundsX, boundsY, boundsW, boundsH;
+            
+            if (processedMonitor && processedMonitor.windowBox) {
+                // Use detected screen region
+                const box = processedMonitor.windowBox;
+                boundsX = box.x * baseW;
+                boundsY = box.y * baseH;
+                boundsW = box.w * baseW;
+                boundsH = box.h * baseH;
+            } else {
+                // Fallback to blue rect if detection failed
+                boundsX = blueX;
+                boundsY = blueY;
+                boundsW = blueW;
+                boundsH = blueH;
+            }
+            
+            // Logo size (e.g., 25% of the bounds width)
+            const logoSize = Math.min(boundsW, boundsH) * 0.25;
             const logoW = logoSize;
             const logoH = logoSize * (logoImg.height / logoImg.width);
 
@@ -84,9 +102,9 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
             logo.y += logo.vy;
 
             // Boundary checks (normalized coordinates)
-            // The available width for x is 1.0. The logo takes up (logoW / blueW) fraction of that width.
-            const logoFracW = logoW / blueW;
-            const logoFracH = logoH / blueH;
+            // The available width for x is 1.0. The logo takes up (logoW / boundsW) fraction of that width.
+            const logoFracW = logoW / boundsW;
+            const logoFracH = logoH / boundsH;
 
             if (logo.x <= 0 || logo.x + logoFracW >= 1) {
                 logo.vx *= -1;
@@ -98,8 +116,8 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
             }
 
             // Draw logo
-            const drawX = blueX + logo.x * blueW;
-            const drawY = blueY + logo.y * blueH;
+            const drawX = boundsX + logo.x * boundsW;
+            const drawY = boundsY + logo.y * boundsH;
             
             tempCtx.drawImage(logoImg, drawX, drawY, logoW, logoH);
         }
