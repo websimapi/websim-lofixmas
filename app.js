@@ -12,6 +12,7 @@ let bedroomImg = null;
 let cityscapeImg = null;
 let monitorImg = null;
 let processedBedroom = null; // { canvas, windowBox }
+let processedMonitor = null; // { canvas, windowBox }
 let cityscapeConfig = {
     scale: 1.0,
     offsetX: 0.0,
@@ -88,6 +89,9 @@ async function init() {
 
         // Process the bedroom image to create transparency in the window
         processedBedroom = createMaskedBedroom(bedroomImg);
+
+        // Process the monitor image to create transparency in the screen region
+        processedMonitor = createMaskedMonitor(monitorImg);
 
         // Hide loader
         loader.classList.add('hidden');
@@ -377,6 +381,169 @@ function createMaskedBedroom(img) {
 }
 
 /**
+ * Create a version of the monitor image where the main dark screen region
+ * is made transparent. Also returns a normalized bounding box of that region.
+ */
+function createMaskedMonitor(img) {
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = img.width;
+    offCanvas.height = img.height;
+    const offCtx = offCanvas.getContext('2d');
+
+    offCtx.drawImage(img, 0, 0);
+
+    const imageData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height);
+    const data = imageData.data;
+    const width = offCanvas.width;
+    const height = offCanvas.height;
+
+    // Slightly stricter threshold since the monitor screen is very dark
+    const darkThreshold = 40;
+
+    const darkMask = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const index = (y * width + x) * 4;
+            const r = data[index];
+            const g = data[index + 1];
+            const b = data[index + 2];
+
+            const maxVal = Math.max(r, g, b);
+            if (maxVal < darkThreshold) {
+                darkMask[y * width + x] = 1;
+            }
+        }
+    }
+
+    // Connected-component search to find the largest dark region (the screen)
+    const visited = new Uint8Array(width * height);
+    const selectedMask = new Uint8Array(width * height);
+    let bestSize = 0;
+    let bestBox = null;
+
+    const neighbors = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1]
+    ];
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const idx = y * width + x;
+            if (!darkMask[idx] || visited[idx]) continue;
+
+            const stack = [idx];
+            const componentPixels = [];
+            visited[idx] = 1;
+
+            while (stack.length) {
+                const current = stack.pop();
+                componentPixels.push(current);
+
+                const cx = current % width;
+                const cy = (current / width) | 0;
+
+                for (let i = 0; i < neighbors.length; i++) {
+                    const nx = cx + neighbors[i][0];
+                    const ny = cy + neighbors[i][1];
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+
+                    const nIdx = ny * width + nx;
+                    if (!darkMask[nIdx] || visited[nIdx]) continue;
+
+                    visited[nIdx] = 1;
+                    stack.push(nIdx);
+                }
+            }
+
+            if (componentPixels.length > bestSize) {
+                bestSize = componentPixels.length;
+                selectedMask.fill(0);
+
+                let compMinX = width, compMaxX = 0;
+                let compMinY = height, compMaxY = 0;
+
+                for (let i = 0; i < componentPixels.length; i++) {
+                    const p = componentPixels[i];
+                    selectedMask[p] = 1;
+
+                    const px = p % width;
+                    const py = (p / width) | 0;
+                    if (px < compMinX) compMinX = px;
+                    if (px > compMaxX) compMaxX = px;
+                    if (py < compMinY) compMinY = py;
+                    if (py > compMaxY) compMaxY = py;
+                }
+
+                bestBox = {
+                    minX: compMinX,
+                    minY: compMinY,
+                    maxX: compMaxX,
+                    maxY: compMaxY
+                };
+            }
+        }
+    }
+
+    if (bestSize > 0 && bestBox) {
+        // Fill any dark islands within the bounding box
+        for (let y = bestBox.minY; y <= bestBox.maxY; y++) {
+            for (let x = bestBox.minX; x <= bestBox.maxX; x++) {
+                const idx = y * width + x;
+                if (darkMask[idx]) {
+                    selectedMask[idx] = 1;
+                }
+            }
+        }
+
+        // Slight dilation to clear anti-aliased edges
+        const dilatedMask = new Uint8Array(selectedMask.length);
+        dilatedMask.set(selectedMask);
+
+        for (let i = 0; i < width * height; i++) {
+            if (!selectedMask[i]) continue;
+            const cx = i % width;
+            const cy = (i / width) | 0;
+
+            if (cx + 1 < width) dilatedMask[i + 1] = 1;
+            if (cx - 1 >= 0) dilatedMask[i - 1] = 1;
+            if (cy + 1 < height) dilatedMask[i + width] = 1;
+            if (cy - 1 >= 0) dilatedMask[i - width] = 1;
+        }
+
+        for (let i = 0; i < dilatedMask.length; i++) {
+            if (!dilatedMask[i]) continue;
+            const index = i * 4;
+            data[index + 3] = 0;
+        }
+    }
+
+    offCtx.putImageData(imageData, 0, 0);
+
+    let windowBox = null;
+    if (bestBox) {
+        const boxWidth = bestBox.maxX - bestBox.minX + 1;
+        const boxHeight = bestBox.maxY - bestBox.minY + 1;
+        windowBox = {
+            x: bestBox.minX / width,
+            y: bestBox.minY / height,
+            w: boxWidth / width,
+            h: boxHeight / height
+        };
+    }
+
+    return {
+        canvas: offCanvas,
+        windowBox
+    };
+}
+
+/**
  * Compute parameters for object-fit: cover without drawing.
  */
 function computeCoverTransform(imgWidth, imgHeight, canvasWidth, canvasHeight) {
@@ -532,8 +699,14 @@ function render() {
 
 init();
 
-// New helper to draw the monitor and update its hitbox
+/**
+ * Draw the monitor (processed with a transparent screen) and update its hitbox.
+ * A solid blue "error" screen is rendered behind the transparent region.
+ */
 function drawMonitor(ctx, transform) {
+    const sourceImg = processedMonitor && processedMonitor.canvas ? processedMonitor.canvas : monitorImg;
+    const screenBox = processedMonitor ? processedMonitor.windowBox : null;
+
     const scale = typeof monitorConfig.scale === 'number' ? monitorConfig.scale : 0.25;
 
     // Center position in canvas space (monitorState.x/y are normalized to bedroom render)
@@ -542,7 +715,7 @@ function drawMonitor(ctx, transform) {
 
     // Size proportional to bedroom render height, preserve aspect ratio
     const baseH = transform.renderH * scale;
-    const aspect = monitorImg.width / monitorImg.height;
+    const aspect = sourceImg.width / sourceImg.height;
     const baseW = baseH * aspect;
 
     const x = centerX - baseW / 2;
@@ -554,14 +727,37 @@ function drawMonitor(ctx, transform) {
     monitorState.rect.w = baseW;
     monitorState.rect.h = baseH;
 
-    // Draw monitor, optionally flipped horizontally based on config
+    // Draw monitor (and blue error screen), respecting optional horizontal flip
     if (monitorConfig.flipHorizontal) {
         ctx.save();
         ctx.translate(centerX, centerY);
         ctx.scale(-1, 1);
-        ctx.drawImage(monitorImg, -baseW / 2, -baseH / 2, baseW, baseH);
+
+        // Draw blue error screen behind the transparent region in local coords
+        if (screenBox) {
+            const screenX = -baseW / 2 + screenBox.x * baseW;
+            const screenY = -baseH / 2 + screenBox.y * baseH;
+            const screenW = screenBox.w * baseW;
+            const screenH = screenBox.h * baseH;
+
+            ctx.fillStyle = '#0044ff';
+            ctx.fillRect(screenX, screenY, screenW, screenH);
+        }
+
+        ctx.drawImage(sourceImg, -baseW / 2, -baseH / 2, baseW, baseH);
         ctx.restore();
     } else {
-        ctx.drawImage(monitorImg, x, y, baseW, baseH);
+        // Draw blue error screen behind the transparent region in world coords
+        if (screenBox) {
+            const screenX = x + screenBox.x * baseW;
+            const screenY = y + screenBox.y * baseH;
+            const screenW = screenBox.w * baseW;
+            const screenH = screenBox.h * baseH;
+
+            ctx.fillStyle = '#0044ff';
+            ctx.fillRect(screenX, screenY, screenW, screenH);
+        }
+
+        ctx.drawImage(sourceImg, x, y, baseW, baseH);
     }
 }
