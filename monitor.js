@@ -122,7 +122,7 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
             const time = timestamp || 0;
             const sliceWidth = 2; // Width of each vertical slice
             const amplitude = logoH * 0.06; // Height of the wave
-            const waveSpeed = 0.008; 
+            const waveSpeed = 0.004; 
             
             // Draw the logo in vertical slices with sine wave offset
             for (let i = 0; i < logoW; i += sliceWidth) {
@@ -133,8 +133,8 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
                 const sw = (sW / logoW) * logoImg.width;
 
                 // Create wave effect
-                // Frequency: 2 full waves across the logo width
-                const angle = (i / logoW) * (Math.PI * 4) - time * waveSpeed;
+                // Frequency: 1 full wave across the logo width
+                const angle = (i / logoW) * (Math.PI * 2) - time * waveSpeed;
                 const waveOffset = Math.sin(angle) * amplitude;
 
                 tempCtx.drawImage(
