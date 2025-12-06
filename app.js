@@ -514,6 +514,36 @@ function render() {
 
     // Draw bedroom over the top (with transparent window hole)
     drawCover(ctx, bedroomCanvas, canvas.width, canvas.height);
+
+    // Draw monitor on top if loaded
+    if (monitorImg) {
+        drawMonitor(ctx, transform);
+    }
 }
 
 init();
+
+// New helper to draw the monitor and update its hitbox
+function drawMonitor(ctx, transform) {
+    const scale = typeof monitorConfig.scale === 'number' ? monitorConfig.scale : 0.25;
+
+    // Center position in canvas space (monitorState.x/y are normalized to bedroom render)
+    const centerX = transform.offsetX + monitorState.x * transform.renderW;
+    const centerY = transform.offsetY + monitorState.y * transform.renderH;
+
+    // Size proportional to bedroom render height, preserve aspect ratio
+    const baseH = transform.renderH * scale;
+    const aspect = monitorImg.width / monitorImg.height;
+    const baseW = baseH * aspect;
+
+    const x = centerX - baseW / 2;
+    const y = centerY - baseH / 2;
+
+    // Update hitbox for dragging
+    monitorState.rect.x = x;
+    monitorState.rect.y = y;
+    monitorState.rect.w = baseW;
+    monitorState.rect.h = baseH;
+
+    ctx.drawImage(monitorImg, x, y, baseW, baseH);
+}
