@@ -58,32 +58,6 @@ let screenTempCanvas = null;
 const CONFIG_URL = '/cityscape-config.json';
 const MONITOR_CONFIG_URL = '/monitor-config.json';
 
->>>>>>> REPLACE
-
-<<<<<<< SEARCH
-function loadImage(src) {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "Anonymous";
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = src;
-    });
-}
-
-function loadConfig(url) {
-    return fetch(url)
-        .then(res => {
-            if (!res.ok) throw new Error('Failed to load config');
-            return res.json();
-        })
-        .catch(err => {
-            console.warn('Using default cityscape config due to error:', err);
-            return null;
-        });
-}
-=======
-
 async function init() {
     try {
         // Resize canvas immediately to fit screen
