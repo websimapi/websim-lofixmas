@@ -16,18 +16,16 @@ let cityscapeConfig = {
     offsetY: 0.0
 };
 
-// Configuration for window detection (now overridable from JSON)
-let DETECTION_CONFIG = {
+const CONFIG_URL = '/cityscape-config.json';
+
+// Configuration for window detection
+const DETECTION_CONFIG = {
     // RGB threshold below which a pixel is considered "black"
     darkThreshold: 35, 
     // Heuristic: The description places the window on the right. 
     // We ignore dark pixels on the far left to preserve shadows/black objects there.
-    minXRatio: 0.3,
-    // How many times to expand the main dark region to catch stray pixels nearby
-    dilationIterations: 3
+    minXRatio: 0.3 
 };
-
-const CONFIG_URL = '/cityscape-config.json';
 
 async function init() {
     try {
@@ -49,19 +47,6 @@ async function init() {
                 scale: typeof config.scale === 'number' ? config.scale : 1.0,
                 offsetX: typeof config.offsetX === 'number' ? config.offsetX : 0.0,
                 offsetY: typeof config.offsetY === 'number' ? config.offsetY : 0.0
-            };
-
-            // Optionally override detection settings from JSON
-            DETECTION_CONFIG = {
-                darkThreshold: typeof config.detectionDarkThreshold === 'number'
-                    ? config.detectionDarkThreshold
-                    : DETECTION_CONFIG.darkThreshold,
-                minXRatio: typeof config.detectionMinXRatio === 'number'
-                    ? config.detectionMinXRatio
-                    : DETECTION_CONFIG.minXRatio,
-                dilationIterations: typeof config.detectionDilationIterations === 'number'
-                    ? config.detectionDilationIterations
-                    : DETECTION_CONFIG.dilationIterations
             };
         }
 
@@ -128,7 +113,6 @@ function createMaskedBedroom(img) {
     // Build a mask of "dark" pixels, constrained to the right side
     const darkMask = new Uint8Array(width * height);
     const minX = Math.floor(width * DETECTION_CONFIG.minXRatio);
-    const darkThreshold = DETECTION_CONFIG.darkThreshold;
 
     for (let y = 0; y < height; y++) {
         for (let x = minX; x < width; x++) {
@@ -138,7 +122,7 @@ function createMaskedBedroom(img) {
             const b = data[index + 2];
 
             const maxVal = Math.max(r, g, b);
-            if (maxVal < darkThreshold) {
+            if (maxVal < DETECTION_CONFIG.darkThreshold) {
                 darkMask[y * width + x] = 1;
             }
         }
@@ -150,11 +134,17 @@ function createMaskedBedroom(img) {
     let bestSize = 0;
     let bestBox = null; // {minX, minY, maxX, maxY}
 
+    // Updated to 8-way connectivity to properly detect diagonal lines and regions
+    // This prevents diagonal features from being split into separate components
     const neighbors = [
         [1, 0],
         [-1, 0],
         [0, 1],
-        [0, -1]
+        [0, -1],
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1]
     ];
 
     for (let y = 0; y < height; y++) {
@@ -217,54 +207,9 @@ function createMaskedBedroom(img) {
         }
     }
 
-    // Expand the selected region slightly to include stray dark pixels near the window
+    // Apply transparency only to the selected largest region
     if (bestSize > 0) {
-        const dilationNeighbors = [
-            [1, 0], [-1, 0],
-            [0, 1], [0, -1],
-            [1, 1], [1, -1],
-            [-1, 1], [-1, -1]
-        ];
-
-        const iterations = Math.max(1, DETECTION_CONFIG.dilationIterations | 0);
-        const len = selectedMask.length;
-        const expandedMask = new Uint8Array(len);
-
-        for (let iter = 0; iter < iterations; iter++) {
-            expandedMask.fill(0);
-
-            for (let y = 0; y < height; y++) {
-                for (let x = minX; x < width; x++) {
-                    const idx = y * width + x;
-                    if (!darkMask[idx]) continue;
-
-                    if (selectedMask[idx]) {
-                        expandedMask[idx] = 1;
-                        continue;
-                    }
-
-                    // If this dark pixel touches the main selected region, include it
-                    for (let k = 0; k < dilationNeighbors.length; k++) {
-                        const nx = x + dilationNeighbors[k][0];
-                        const ny = y + dilationNeighbors[k][1];
-                        if (nx < minX || nx >= width || ny < 0 || ny >= height) continue;
-                        const nIdx = ny * width + nx;
-                        if (selectedMask[nIdx]) {
-                            expandedMask[idx] = 1;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            // Merge expansion into selectedMask for the next iteration
-            for (let i = 0; i < len; i++) {
-                if (expandedMask[i]) selectedMask[i] = 1;
-            }
-        }
-
-        // Apply transparency to the expanded selected region
-        for (let i = 0; i < len; i++) {
+        for (let i = 0; i < selectedMask.length; i++) {
             if (!selectedMask[i]) continue;
             const index = i * 4;
             data[index + 3] = 0;

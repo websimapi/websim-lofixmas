@@ -1,9 +1,6 @@
 {
   "scale": 1.1,
   "offsetX": 0.0,
-  "offsetY": 0.0,
-  "detectionDarkThreshold": 35,
-  "detectionMinXRatio": 0.3,
-  "detectionDilationIterations": 3
+  "offsetY": 0.0
 }
 
