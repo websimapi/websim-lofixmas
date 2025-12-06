@@ -1,6 +1,6 @@
 const ASSETS = {
     bedroom: '/create-a-cozy-lofistyle-bedroom-interior.jpg',
-    cityscape: '/create-a-lofistyle-cityscape-viewed-thro.jpg'
+    cityscape: '/create-a-lofistyle-cityscape-scene-in-so.jpg'
 };
 
 const canvas = document.getElementById('main-canvas');
