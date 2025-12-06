@@ -29,15 +29,6 @@ let DETECTION_CONFIG = {
 
 const CONFIG_URL = '/cityscape-config.json';
 
-// Configuration for window detection
-const DETECTION_CONFIG = {
-    // RGB threshold below which a pixel is considered "black"
-    darkThreshold: 35, 
-    // Heuristic: The description places the window on the right. 
-    // We ignore dark pixels on the far left to preserve shadows/black objects there.
-    minXRatio: 0.3 
-};
-
 async function init() {
     try {
         // Resize canvas immediately to fit screen
