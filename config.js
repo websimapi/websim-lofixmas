@@ -3,7 +3,8 @@ export const ASSETS = {
     cityscape: '/create-a-lofistyle-cityscape-scene-in-so.jpg',
     monitor: '/old-school-computer-monitor-solid-black-.png',
     logo: '/win95_logo.png',
-    santa_bear: '/christmas-white-with-red-santa-hat-sitti.png'
+    santa_bear: '/christmas-white-with-red-santa-hat-sitti.png',
+    music: '/Cozy Nights - Lo-Fi Sleigh Ride (Extended 1) - Sonauto.ogg'
 };
 
 export const SETTINGS_URL = '/settings.json';

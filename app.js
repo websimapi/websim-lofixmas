@@ -11,6 +11,7 @@ import { createMonitorState } from './monitor.js';
 import { setupInteraction } from './interaction.js';
 import { renderScene } from './render.js';
 import { createSnowState, updateSnow } from './snow.js';
+import { initAudio } from './audio.js';
 
 const canvas = document.getElementById('main-canvas');
 const ctx = canvas.getContext('2d');
@@ -43,6 +44,9 @@ async function init() {
             mouse.x = e.clientX / window.innerWidth;
             mouse.y = e.clientY / window.innerHeight;
         });
+
+        // Initialize background music
+        initAudio(ASSETS.music);
 
         // Interaction setup with multiple items
         const interactables = [
