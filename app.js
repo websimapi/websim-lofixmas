@@ -14,7 +14,10 @@ let processedBedroomCanvas = null;
 // Configuration for window detection
 const DETECTION_CONFIG = {
     // RGB threshold below which a pixel is considered "black"
-    darkThreshold: 35
+    darkThreshold: 35, 
+    // Heuristic: The description places the window on the right. 
+    // We ignore dark pixels on the far left to preserve shadows/black objects there.
+    minXRatio: 0.3 
 };
 
 async function init() {
@@ -77,27 +80,83 @@ function createMaskedBedroom(img) {
     const width = offCanvas.width;
     const height = offCanvas.height;
 
-    // Scan for black region
-    // Based on prompt: "large black region... dominates the wall on the right"
-
-    // We will use a flood fill or connected components if simple thresholding is messy,
-    // but for high contrast lofi art, thresholding with spatial constraints is usually robust.
+    // Build a mask of "dark" pixels, constrained to the right side
+    const darkMask = new Uint8Array(width * height);
+    const minX = Math.floor(width * DETECTION_CONFIG.minXRatio);
 
     for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
+        for (let x = minX; x < width; x++) {
             const index = (y * width + x) * 4;
             const r = data[index];
             const g = data[index + 1];
             const b = data[index + 2];
 
-            // Calculate luminance or max channel brightness
             const maxVal = Math.max(r, g, b);
-
-            // Check if pixel is within our spatial constraint (right side) and is dark
-            if (x > width * DETECTION_CONFIG.minXRatio && maxVal < DETECTION_CONFIG.darkThreshold) {
-                // Turn alpha to 0 (transparent)
-                data[index + 3] = 0;
+            if (maxVal < DETECTION_CONFIG.darkThreshold) {
+                darkMask[y * width + x] = 1;
             }
+        }
+    }
+
+    // Connected-component search to find the largest contiguous dark region
+    const visited = new Uint8Array(width * height);
+    const selectedMask = new Uint8Array(width * height);
+    let bestSize = 0;
+
+    const neighbors = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1]
+    ];
+
+    for (let y = 0; y < height; y++) {
+        for (let x = minX; x < width; x++) {
+            const idx = y * width + x;
+            if (!darkMask[idx] || visited[idx]) continue;
+
+            // Flood fill from this seed
+            const stack = [idx];
+            const componentPixels = [];
+            visited[idx] = 1;
+
+            while (stack.length) {
+                const current = stack.pop();
+                componentPixels.push(current);
+
+                const cx = current % width;
+                const cy = (current / width) | 0;
+
+                for (let i = 0; i < neighbors.length; i++) {
+                    const nx = cx + neighbors[i][0];
+                    const ny = cy + neighbors[i][1];
+                    if (nx < minX || nx >= width || ny < 0 || ny >= height) continue;
+
+                    const nIdx = ny * width + nx;
+                    if (!darkMask[nIdx] || visited[nIdx]) continue;
+
+                    visited[nIdx] = 1;
+                    stack.push(nIdx);
+                }
+            }
+
+            // Keep only the largest contiguous dark region
+            if (componentPixels.length > bestSize) {
+                bestSize = componentPixels.length;
+                selectedMask.fill(0);
+                for (let i = 0; i < componentPixels.length; i++) {
+                    selectedMask[componentPixels[i]] = 1;
+                }
+            }
+        }
+    }
+
+    // Apply transparency only to the selected largest region
+    if (bestSize > 0) {
+        for (let i = 0; i < selectedMask.length; i++) {
+            if (!selectedMask[i]) continue;
+            const index = i * 4;
+            data[index + 3] = 0;
         }
     }
 
