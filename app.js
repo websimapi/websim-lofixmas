@@ -10,6 +10,13 @@ const loader = document.getElementById('loader');
 let bedroomImg = null;
 let cityscapeImg = null;
 let processedBedroom = null; // { canvas, windowBox }
+let cityscapeConfig = {
+    scale: 1.0,
+    offsetX: 0.0,
+    offsetY: 0.0
+};
+
+const CONFIG_URL = '/cityscape-config.json';
 
 // Configuration for window detection
 const DETECTION_CONFIG = {
@@ -26,11 +33,22 @@ async function init() {
         resize();
         window.addEventListener('resize', resize);
 
-        // Load images
-        [bedroomImg, cityscapeImg] = await Promise.all([
+        // Load images and config
+        const [bedroom, cityscape, config] = await Promise.all([
             loadImage(ASSETS.bedroom),
-            loadImage(ASSETS.cityscape)
+            loadImage(ASSETS.cityscape),
+            loadConfig(CONFIG_URL)
         ]);
+
+        bedroomImg = bedroom;
+        cityscapeImg = cityscape;
+        if (config && typeof config === 'object') {
+            cityscapeConfig = {
+                scale: typeof config.scale === 'number' ? config.scale : 1.0,
+                offsetX: typeof config.offsetX === 'number' ? config.offsetX : 0.0,
+                offsetY: typeof config.offsetY === 'number' ? config.offsetY : 0.0
+            };
+        }
 
         // Process the bedroom image to create transparency in the window
         processedBedroom = createMaskedBedroom(bedroomImg);
@@ -62,6 +80,18 @@ function loadImage(src) {
         img.onerror = reject;
         img.src = src;
     });
+}
+
+function loadConfig(url) {
+    return fetch(url)
+        .then(res => {
+            if (!res.ok) throw new Error('Failed to load config');
+            return res.json();
+        })
+        .catch(err => {
+            console.warn('Using default cityscape config due to error:', err);
+            return null;
+        });
 }
 
 function createMaskedBedroom(img) {
@@ -267,6 +297,43 @@ function drawContainIntoRect(ctx, img, dstX, dstY, dstW, dstH) {
     ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
 }
 
+function drawCityscapeInWindow(ctx, img, dstX, dstY, dstW, dstH, config) {
+    const imgRatio = img.width / img.height;
+    const rectRatio = dstW / dstH;
+
+    let baseW, baseH;
+
+    if (rectRatio > imgRatio) {
+        // limited by height
+        baseH = dstH;
+        baseW = dstH * imgRatio;
+    } else {
+        // limited by width
+        baseW = dstW;
+        baseH = dstW / imgRatio;
+    }
+
+    const scale = typeof config.scale === 'number' ? config.scale : 1.0;
+    const renderW = baseW * scale;
+    const renderH = baseH * scale;
+
+    // Start centered
+    let offsetX = dstX + (dstW - renderW) / 2;
+    let offsetY = dstY + (dstH - renderH) / 2;
+
+    // offsetX / offsetY are in [-1, 1], where 1 shifts by the max free space
+    const cfgOffsetX = typeof config.offsetX === 'number' ? config.offsetX : 0.0;
+    const cfgOffsetY = typeof config.offsetY === 'number' ? config.offsetY : 0.0;
+
+    const freeX = dstW - renderW;
+    const freeY = dstH - renderH;
+
+    offsetX += (freeX / 2) * cfgOffsetX;
+    offsetY += (freeY / 2) * cfgOffsetY;
+
+    ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
+}
+
 function render() {
     // Clear
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -299,14 +366,15 @@ function render() {
     const windowCanvasW = windowBox.w * transform.renderW;
     const windowCanvasH = windowBox.h * transform.renderH;
 
-    // Draw cityscape contained within the detected window region
-    drawContainIntoRect(
+    // Draw cityscape using JSON-controlled settings within the detected window region
+    drawCityscapeInWindow(
         ctx,
         cityscapeImg,
         windowCanvasX,
         windowCanvasY,
         windowCanvasW,
-        windowCanvasH
+        windowCanvasH,
+        cityscapeConfig
     );
 
     // Draw bedroom over the top (with transparent window hole)
