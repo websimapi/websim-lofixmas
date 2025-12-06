@@ -99,19 +99,19 @@ async function init() {
         loader.classList.add('hidden');
 
         // Start continuous loop
-        loop();
+        requestAnimationFrame(loop);
     } catch (e) {
         loader.textContent = 'Error loading assets.';
         console.error(e);
     }
 }
 
-function loop() {
-    renderCurrent();
+function loop(timestamp) {
+    renderCurrent(timestamp);
     requestAnimationFrame(loop);
 }
 
-function renderCurrent() {
+function renderCurrent(timestamp) {
     renderScene(
         ctx,
         canvas,
@@ -122,7 +122,8 @@ function renderCurrent() {
         processedMonitor,
         monitorConfig,
         monitorState,
-        logoImg
+        logoImg,
+        timestamp
     );
 }
 

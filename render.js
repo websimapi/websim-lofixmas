@@ -11,7 +11,8 @@ export function renderScene(
     processedMonitor,
     monitorConfig,
     monitorState,
-    logoImg
+    logoImg,
+    timestamp
 ) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#050505';
@@ -51,7 +52,7 @@ export function renderScene(
     drawCover(ctx, bedroomCanvas, canvas.width, canvas.height);
 
     if (monitorImg) {
-        drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState, logoImg);
+        drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState, logoImg, timestamp);
     }
 }
 

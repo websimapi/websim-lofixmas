@@ -18,7 +18,7 @@ export function createMonitorState(monitorConfig) {
     };
 }
 
-export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState, logoImg) {
+export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState, logoImg, timestamp) {
     const sourceImg = processedMonitor && processedMonitor.canvas ? processedMonitor.canvas : monitorImg;
     const screenMaskCanvas = processedMonitor ? processedMonitor.screenMaskCanvas : null;
 
@@ -119,7 +119,30 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
             const drawX = boundsX + logo.x * boundsW;
             const drawY = boundsY + logo.y * boundsH;
             
-            tempCtx.drawImage(logoImg, drawX, drawY, logoW, logoH);
+            const time = timestamp || 0;
+            const sliceWidth = 2; // Width of each vertical slice
+            const amplitude = logoH * 0.06; // Height of the wave
+            const waveSpeed = 0.008; 
+            
+            // Draw the logo in vertical slices with sine wave offset
+            for (let i = 0; i < logoW; i += sliceWidth) {
+                const sW = Math.min(sliceWidth, logoW - i);
+                
+                // Calculate mapping from destination width back to source image
+                const sx = (i / logoW) * logoImg.width;
+                const sw = (sW / logoW) * logoImg.width;
+
+                // Create wave effect
+                // Frequency: 2 full waves across the logo width
+                const angle = (i / logoW) * (Math.PI * 4) - time * waveSpeed;
+                const waveOffset = Math.sin(angle) * amplitude;
+
+                tempCtx.drawImage(
+                    logoImg, 
+                    sx, 0, sw, logoImg.height,
+                    drawX + i, drawY + waveOffset, sW, logoH
+                );
+            }
         }
 
         tempCtx.globalCompositeOperation = 'destination-in';
