@@ -1,29 +1,18 @@
-// Configuration for window detection
-const DETECTION_CONFIG = {
-    // RGB threshold below which a pixel is considered "black"
-    darkThreshold: 55, 
-    // Heuristic: The description places the window on the right. 
-    // We ignore dark pixels on the far left to preserve shadows/black objects there.
-    minXRatio: 0.3 
-};
+import { DETECTION_CONFIG } from './config.js';
 
 export function createMaskedBedroom(img) {
-    // Create an offscreen canvas to process the image data
     const offCanvas = document.createElement('canvas');
     offCanvas.width = img.width;
     offCanvas.height = img.height;
     const offCtx = offCanvas.getContext('2d');
 
-    // Draw original image
     offCtx.drawImage(img, 0, 0);
 
-    // Get pixel data
     const imageData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height);
     const data = imageData.data;
     const width = offCanvas.width;
     const height = offCanvas.height;
 
-    // Build a mask of "dark" pixels, constrained to the right side
     const darkMask = new Uint8Array(width * height);
     const minX = Math.floor(width * DETECTION_CONFIG.minXRatio);
 
@@ -41,16 +30,20 @@ export function createMaskedBedroom(img) {
         }
     }
 
-    // Connected-component search to find the largest contiguous dark region
     const visited = new Uint8Array(width * height);
     const selectedMask = new Uint8Array(width * height);
     let bestSize = 0;
-    let bestBox = null; // {minX, minY, maxX, maxY}
+    let bestBox = null;
 
-    // Updated to 8-way connectivity to properly detect diagonal lines and regions
     const neighbors = [
-        [1, 0], [-1, 0], [0, 1], [0, -1],
-        [1, 1], [-1, 1], [1, -1], [-1, -1]
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1]
     ];
 
     for (let y = 0; y < height; y++) {
@@ -58,7 +51,6 @@ export function createMaskedBedroom(img) {
             const idx = y * width + x;
             if (!darkMask[idx] || visited[idx]) continue;
 
-            // Flood fill from this seed
             const stack = [idx];
             const componentPixels = [];
             visited[idx] = 1;
@@ -83,7 +75,6 @@ export function createMaskedBedroom(img) {
                 }
             }
 
-            // Keep only the largest contiguous dark region
             if (componentPixels.length > bestSize) {
                 bestSize = componentPixels.length;
                 selectedMask.fill(0);
@@ -113,9 +104,7 @@ export function createMaskedBedroom(img) {
         }
     }
 
-    // Apply transparency only to the selected largest region
-    if (bestSize > 0) {
-        // 1. Fill islands
+    if (bestSize > 0 && bestBox) {
         for (let y = bestBox.minY; y <= bestBox.maxY; y++) {
             for (let x = bestBox.minX; x <= bestBox.maxX; x++) {
                 const idx = y * width + x;
@@ -125,21 +114,18 @@ export function createMaskedBedroom(img) {
             }
         }
 
-        // 2. Dilate
         const dilatedMask = new Uint8Array(selectedMask.length);
         dilatedMask.set(selectedMask);
 
         for (let i = 0; i < width * height; i++) {
-            if (selectedMask[i]) {
-                const cx = i % width;
-                const cy = (i / width) | 0;
+            if (!selectedMask[i]) continue;
+            const cx = i % width;
+            const cy = (i / width) | 0;
 
-                // Expand to 4 neighbors
-                if (cx + 1 < width) dilatedMask[i + 1] = 1;
-                if (cx - 1 >= 0) dilatedMask[i - 1] = 1;
-                if (cy + 1 < height) dilatedMask[i + width] = 1;
-                if (cy - 1 >= 0) dilatedMask[i - width] = 1;
-            }
+            if (cx + 1 < width) dilatedMask[i + 1] = 1;
+            if (cx - 1 >= 0) dilatedMask[i - 1] = 1;
+            if (cy + 1 < height) dilatedMask[i + width] = 1;
+            if (cy - 1 >= 0) dilatedMask[i - width] = 1;
         }
 
         for (let i = 0; i < dilatedMask.length; i++) {
@@ -151,7 +137,6 @@ export function createMaskedBedroom(img) {
 
     offCtx.putImageData(imageData, 0, 0);
 
-    // Compute normalized window box
     let windowBox = null;
     if (bestBox) {
         const boxWidth = bestBox.maxX - bestBox.minX + 1;
@@ -170,10 +155,6 @@ export function createMaskedBedroom(img) {
     };
 }
 
-/**
- * Create a version of the monitor image where the main dark screen region
- * is made transparent. Also returns a normalized bounding box of that region.
- */
 export function createMaskedMonitor(img) {
     const offCanvas = document.createElement('canvas');
     offCanvas.width = img.width;
@@ -187,7 +168,6 @@ export function createMaskedMonitor(img) {
     const width = offCanvas.width;
     const height = offCanvas.height;
 
-    // Slightly stricter threshold since the monitor screen is very dark
     const darkThreshold = 40;
 
     const darkMask = new Uint8Array(width * height);
@@ -214,8 +194,14 @@ export function createMaskedMonitor(img) {
     let bestBox = null;
 
     const neighbors = [
-        [1, 0], [-1, 0], [0, 1], [0, -1],
-        [1, 1], [-1, 1], [1, -1], [-1, -1]
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1]
     ];
 
     for (let y = 0; y < height; y++) {
@@ -279,7 +265,6 @@ export function createMaskedMonitor(img) {
     let screenMaskCanvas = null;
 
     if (bestSize > 0 && bestBox) {
-        // Fill any dark islands within the bounding box
         for (let y = bestBox.minY; y <= bestBox.maxY; y++) {
             for (let x = bestBox.minX; x <= bestBox.maxX; x++) {
                 const idx = y * width + x;
@@ -289,7 +274,6 @@ export function createMaskedMonitor(img) {
             }
         }
 
-        // Slight dilation to clear anti-aliased edges
         const dilatedMask = new Uint8Array(selectedMask.length);
         dilatedMask.set(selectedMask);
 
@@ -328,7 +312,6 @@ export function createMaskedMonitor(img) {
         }
         maskCtx.putImageData(maskImageData, 0, 0);
 
-        // Finally, make the detected screen area transparent in the monitor image
         for (let i = 0; i < dilatedMask.length; i++) {
             if (!dilatedMask[i]) continue;
             const index = i * 4;

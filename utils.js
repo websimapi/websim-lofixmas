@@ -1,6 +1,25 @@
-/**
- * Compute parameters for object-fit: cover without drawing.
- */
+export function loadImage(src) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+    });
+}
+
+export function loadConfig(url) {
+    return fetch(url)
+        .then(res => {
+            if (!res.ok) throw new Error('Failed to load config');
+            return res.json();
+        })
+        .catch(err => {
+            console.warn('Using default config due to error:', err);
+            return null;
+        });
+}
+
 export function computeCoverTransform(imgWidth, imgHeight, canvasWidth, canvasHeight) {
     const imgRatio = imgWidth / imgHeight;
     const canvasRatio = canvasWidth / canvasHeight;
@@ -22,9 +41,6 @@ export function computeCoverTransform(imgWidth, imgHeight, canvasWidth, canvasHe
     return { offsetX, offsetY, renderW, renderH };
 }
 
-/**
- * Helper to simulate object-fit: cover on canvas
- */
 export function drawCover(ctx, img, canvasWidth, canvasHeight) {
     const { offsetX, offsetY, renderW, renderH } = computeCoverTransform(
         img.width,
@@ -37,9 +53,6 @@ export function drawCover(ctx, img, canvasWidth, canvasHeight) {
     return { offsetX, offsetY, renderW, renderH };
 }
 
-/**
- * Draw an image fully visible, contained within a destination rectangle.
- */
 export function drawContainIntoRect(ctx, img, dstX, dstY, dstW, dstH) {
     const imgRatio = img.width / img.height;
     const rectRatio = dstW / dstH;
@@ -47,13 +60,11 @@ export function drawContainIntoRect(ctx, img, dstX, dstY, dstW, dstH) {
     let renderW, renderH, offsetX, offsetY;
 
     if (rectRatio > imgRatio) {
-        // limited by height
         renderH = dstH;
         renderW = dstH * imgRatio;
         offsetX = dstX + (dstW - renderW) / 2;
         offsetY = dstY;
     } else {
-        // limited by width
         renderW = dstW;
         renderH = dstW / imgRatio;
         offsetX = dstX;
@@ -70,11 +81,9 @@ export function drawCityscapeInWindow(ctx, img, dstX, dstY, dstW, dstH, config) 
     let baseW, baseH;
 
     if (rectRatio > imgRatio) {
-        // limited by height
         baseH = dstH;
         baseW = dstH * imgRatio;
     } else {
-        // limited by width
         baseW = dstW;
         baseH = dstW / imgRatio;
     }
@@ -83,11 +92,9 @@ export function drawCityscapeInWindow(ctx, img, dstX, dstY, dstW, dstH, config) 
     const renderW = baseW * scale;
     const renderH = baseH * scale;
 
-    // Start centered
     let offsetX = dstX + (dstW - renderW) / 2;
     let offsetY = dstY + (dstH - renderH) / 2;
 
-    // offsetX / offsetY are in [-1, 1], where 1 shifts by the max free space
     const cfgOffsetX = typeof config.offsetX === 'number' ? config.offsetX : 0.0;
     const cfgOffsetY = typeof config.offsetY === 'number' ? config.offsetY : 0.0;
 
@@ -100,24 +107,3 @@ export function drawCityscapeInWindow(ctx, img, dstX, dstY, dstW, dstH, config) 
     ctx.drawImage(img, offsetX, offsetY, renderW, renderH);
 }
 
-export function loadImage(src) {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "Anonymous";
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = src;
-    });
-}
-
-export function loadConfig(url) {
-    return fetch(url)
-        .then(res => {
-            if (!res.ok) throw new Error('Failed to load config');
-            return res.json();
-        })
-        .catch(err => {
-            console.warn('Using default cityscape config due to error:', err);
-            return null;
-        });
-}

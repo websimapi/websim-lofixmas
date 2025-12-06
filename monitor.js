@@ -1,0 +1,93 @@
+let screenTempCanvas = null;
+
+export function createMonitorState(monitorConfig) {
+    return {
+        x: monitorConfig.x,
+        y: monitorConfig.y,
+        dragging: false,
+        dragStart: { x: 0, y: 0 },
+        basePos: { x: 0, y: 0 },
+        rect: { x: 0, y: 0, w: 0, h: 0 }
+    };
+}
+
+export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monitorConfig, monitorState) {
+    const sourceImg = processedMonitor && processedMonitor.canvas ? processedMonitor.canvas : monitorImg;
+    const screenMaskCanvas = processedMonitor ? processedMonitor.screenMaskCanvas : null;
+
+    const scale = typeof monitorConfig.scale === 'number' ? monitorConfig.scale : 0.25;
+
+    const blueScreenCfg = monitorConfig.blueScreen || {};
+    const blueScaleX = typeof blueScreenCfg.scaleX === 'number' ? blueScreenCfg.scaleX : 1.0;
+    const blueScaleY = typeof blueScreenCfg.scaleY === 'number' ? blueScreenCfg.scaleY : 1.0;
+    const blueOffsetX = typeof blueScreenCfg.offsetX === 'number' ? blueScreenCfg.offsetX : 0.0;
+    const blueOffsetY = typeof blueScreenCfg.offsetY === 'number' ? blueScreenCfg.offsetY : 0.0;
+    const blueColor = typeof blueScreenCfg.color === 'string' ? blueScreenCfg.color : '#0044ff';
+
+    const centerX = transform.offsetX + monitorState.x * transform.renderW;
+    const centerY = transform.offsetY + monitorState.y * transform.renderH;
+
+    const baseH = transform.renderH * scale;
+    const aspect = sourceImg.width / sourceImg.height;
+    const baseW = baseH * aspect;
+
+    const x = centerX - baseW / 2;
+    const y = centerY - baseH / 2;
+
+    monitorState.rect.x = x;
+    monitorState.rect.y = y;
+    monitorState.rect.w = baseW;
+    monitorState.rect.h = baseH;
+
+    if (screenMaskCanvas) {
+        if (!screenTempCanvas) {
+            screenTempCanvas = document.createElement('canvas');
+        }
+        screenTempCanvas.width = baseW;
+        screenTempCanvas.height = baseH;
+        const tempCtx = screenTempCanvas.getContext('2d');
+
+        tempCtx.clearRect(0, 0, baseW, baseH);
+        tempCtx.fillStyle = blueColor;
+
+        const clampedBlueScaleX = Math.max(0, Math.min(1, blueScaleX));
+        const clampedBlueScaleY = Math.max(0, Math.min(1, blueScaleY));
+        const blueW = baseW * clampedBlueScaleX;
+        const blueH = baseH * clampedBlueScaleY;
+
+        const freeX = baseW - blueW;
+        const freeY = baseH - blueH;
+
+        const blueX = (baseW - blueW) / 2 + (freeX / 2) * blueOffsetX;
+        const blueY = (baseH - blueH) / 2 + (freeY / 2) * blueOffsetY;
+
+        tempCtx.fillRect(blueX, blueY, blueW, blueH);
+
+        tempCtx.globalCompositeOperation = 'destination-in';
+        tempCtx.drawImage(screenMaskCanvas, 0, 0, baseW, baseH);
+        tempCtx.globalCompositeOperation = 'source-over';
+
+        if (monitorConfig.flipHorizontal) {
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.scale(-1, 1);
+            ctx.drawImage(screenTempCanvas, -baseW / 2, -baseH / 2, baseW, baseH);
+            ctx.drawImage(sourceImg, -baseW / 2, -baseH / 2, baseW, baseH);
+            ctx.restore();
+        } else {
+            ctx.drawImage(screenTempCanvas, x, y, baseW, baseH);
+            ctx.drawImage(sourceImg, x, y, baseW, baseH);
+        }
+    } else {
+        if (monitorConfig.flipHorizontal) {
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.scale(-1, 1);
+            ctx.drawImage(sourceImg, -baseW / 2, -baseH / 2, baseW, baseH);
+            ctx.restore();
+        } else {
+            ctx.drawImage(sourceImg, x, y, baseW, baseH);
+        }
+    }
+}
+
