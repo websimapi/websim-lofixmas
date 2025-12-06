@@ -158,10 +158,13 @@ function loop(timestamp) {
     const dt = (timestamp - lastTime) / 1000;
     lastTime = timestamp;
 
-    // Smooth mouse movement for panning
+    // Smooth mouse movement for panning with deadzone
+    const targetPanX = applyPanDeadzone(mouse.x);
+    const targetPanY = applyPanDeadzone(mouse.y);
+
     const smoothing = 0.05;
-    smoothMouse.x += (mouse.x - smoothMouse.x) * smoothing;
-    smoothMouse.y += (mouse.y - smoothMouse.y) * smoothing;
+    smoothMouse.x += (targetPanX - smoothMouse.x) * smoothing;
+    smoothMouse.y += (targetPanY - smoothMouse.y) * smoothing;
 
     // Clamp dt to avoid huge jumps
     const safeDt = Math.min(dt, 0.1);
@@ -200,3 +203,13 @@ function resize() {
 }
 
 init();
+
+function applyPanDeadzone(value, threshold = 0.25) {
+    if (value < threshold) {
+        return 0.5 * (value / threshold);
+    }
+    if (value > 1 - threshold) {
+        return 0.5 + 0.5 * ((value - (1 - threshold)) / threshold);
+    }
+    return 0.5;
+}
