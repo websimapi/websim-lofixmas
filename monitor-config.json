@@ -3,6 +3,11 @@
   "y": 0.5569037656903766,
   "scale": 0.25,
   "zIndex": 10,
-  "flipHorizontal": true
+  "flipHorizontal": true,
+  "blueScreen": {
+    "scale": 1.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0
+  }
 }
 

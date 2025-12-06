@@ -82,7 +82,18 @@ async function init() {
                 y: typeof monConf.y === 'number' ? monConf.y : 0.65,
                 scale: typeof monConf.scale === 'number' ? monConf.scale : 0.25,
                 zIndex: typeof monConf.zIndex === 'number' ? monConf.zIndex : 10,
-                flipHorizontal: typeof monConf.flipHorizontal === 'boolean' ? monConf.flipHorizontal : false
+                flipHorizontal: typeof monConf.flipHorizontal === 'boolean' ? monConf.flipHorizontal : false,
+                blueScreen: {
+                    scale: monConf.blueScreen && typeof monConf.blueScreen.scale === 'number'
+                        ? monConf.blueScreen.scale
+                        : 1.0,
+                    offsetX: monConf.blueScreen && typeof monConf.blueScreen.offsetX === 'number'
+                        ? monConf.blueScreen.offsetX
+                        : 0.0,
+                    offsetY: monConf.blueScreen && typeof monConf.blueScreen.offsetY === 'number'
+                        ? monConf.blueScreen.offsetY
+                        : 0.0
+                }
             };
             // Initialize state position
             monitorState.x = monitorConfig.x;
@@ -741,6 +752,12 @@ function drawMonitor(ctx, transform) {
 
     const scale = typeof monitorConfig.scale === 'number' ? monitorConfig.scale : 0.25;
 
+    // Blue screen render settings from JSON
+    const blueScreenCfg = monitorConfig.blueScreen || {};
+    const blueScale = typeof blueScreenCfg.scale === 'number' ? blueScreenCfg.scale : 1.0;
+    const blueOffsetX = typeof blueScreenCfg.offsetX === 'number' ? blueScreenCfg.offsetX : 0.0; // [-1, 1]
+    const blueOffsetY = typeof blueScreenCfg.offsetY === 'number' ? blueScreenCfg.offsetY : 0.0; // [-1, 1]
+
     // Center position in canvas space (monitorState.x/y are normalized to bedroom render)
     const centerX = transform.offsetX + monitorState.x * transform.renderW;
     const centerY = transform.offsetY + monitorState.y * transform.renderH;
@@ -768,10 +785,23 @@ function drawMonitor(ctx, transform) {
         screenTempCanvas.height = baseH;
         const tempCtx = screenTempCanvas.getContext('2d');
 
-        // Fill entire local monitor area with blue
+        // Fill blue region inside the monitor area, with scale/offset from JSON
         tempCtx.clearRect(0, 0, baseW, baseH);
         tempCtx.fillStyle = '#0044ff';
-        tempCtx.fillRect(0, 0, baseW, baseH);
+
+        // Clamp blue scale to [0, 1] so it stays inside the monitor area
+        const clampedBlueScale = Math.max(0, Math.min(1, blueScale));
+        const blueW = baseW * clampedBlueScale;
+        const blueH = baseH * clampedBlueScale;
+
+        const freeX = baseW - blueW;
+        const freeY = baseH - blueH;
+
+        // Offsets are in [-1, 1], where 0 is centered
+        const blueX = (baseW - blueW) / 2 + (freeX / 2) * blueOffsetX;
+        const blueY = (baseH - blueH) / 2 + (freeY / 2) * blueOffsetY;
+
+        tempCtx.fillRect(blueX, blueY, blueW, blueH);
 
         // Clip blue to the detected screen shape
         tempCtx.globalCompositeOperation = 'destination-in';
