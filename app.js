@@ -1,6 +1,7 @@
 const ASSETS = {
     bedroom: '/create-a-cozy-lofistyle-bedroom-interior.jpg',
-    cityscape: '/create-a-lofistyle-cityscape-scene-in-so.jpg'
+    cityscape: '/create-a-lofistyle-cityscape-scene-in-so.jpg',
+    monitor: '/old-school-computer-monitor-solid-black-.png'
 };
 
 const canvas = document.getElementById('main-canvas');
@@ -9,14 +10,29 @@ const loader = document.getElementById('loader');
 
 let bedroomImg = null;
 let cityscapeImg = null;
+let monitorImg = null;
 let processedBedroom = null; // { canvas, windowBox }
 let cityscapeConfig = {
     scale: 1.0,
     offsetX: 0.0,
     offsetY: 0.0
 };
+let monitorConfig = {
+    x: 0.5,
+    y: 0.65,
+    scale: 0.25
+};
+let monitorState = {
+    x: 0.5,
+    y: 0.65,
+    dragging: false,
+    dragStart: { x: 0, y: 0 },
+    basePos: { x: 0, y: 0 },
+    rect: { x: 0, y: 0, w: 0, h: 0 }
+};
 
 const CONFIG_URL = '/cityscape-config.json';
+const MONITOR_CONFIG_URL = '/monitor-config.json';
 
 // Configuration for window detection
 const DETECTION_CONFIG = {
