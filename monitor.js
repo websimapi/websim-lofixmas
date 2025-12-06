@@ -102,7 +102,6 @@ export function drawMonitor(ctx, transform, monitorImg, processedMonitor, monito
             logo.y += logo.vy;
 
             // Boundary checks (normalized coordinates)
-            // The available width for x is 1.0. The logo takes up (logoW / boundsW) fraction of that width.
             const logoFracW = logoW / boundsW;
             const logoFracH = logoH / boundsH;
 
